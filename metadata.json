@@ -1,0 +1,6 @@
+{
+  "name": "RemitMerge Studio",
+  "description": "Private remittance application form mail-merge, A4 PDF archival, and half-A4 dispatch label printing workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

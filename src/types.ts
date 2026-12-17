@@ -1,0 +1,133 @@
+export type WorkspaceTab = 'data' | 'merge' | 'labels' | 'records';
+
+export type TransactionMode = 'PO' | 'RTGS' | 'FTT' | 'FDD' | 'Other';
+export type CurrencyCode = 'PKR' | 'USD' | 'GBP' | 'EUR' | 'AED' | 'CAD' | 'JPY' | 'AUD' | 'Other';
+export type RemittancePurpose = 'Education' | 'FamilySupport' | 'Medical' | 'Other';
+
+export interface RemittanceRecord {
+  id: string;
+  serialNo: string;
+  formDate: string;
+  amountFigure: string;
+  amountWords: string;
+  chequeNo: string;
+  chequeDate: string;
+  branch: string;
+  selected: boolean;
+  // Optional per-record overrides (if blank, falls back to BatchDefaults)
+  beneficiaryName?: string;
+  beneficiaryContact?: string;
+  beneficiaryAddress?: string;
+  beneficiaryCity?: string;
+  beneficiaryCountry?: string;
+  beneficiaryId?: string;
+  companyNtn?: string;
+  accountTitle?: string;
+  accountNumber?: string;
+  modeOfTransaction?: TransactionMode;
+  currency?: CurrencyCode;
+  purpose?: RemittancePurpose;
+  purposeOther?: string;
+  remarks?: string;
+  rawColumns?: Record<string, string>;
+}
+
+export interface BatchDefaults {
+  modeOfTransaction: TransactionMode;
+  modeOtherText: string;
+  currency: CurrencyCode;
+  currencyOtherText: string;
+  purpose: RemittancePurpose;
+  purposeOtherText: string;
+  beneficiaryName: string;
+  beneficiaryContact: string;
+  beneficiaryAddress: string;
+  beneficiaryCity: string;
+  beneficiaryCountry: string;
+  beneficiaryId: string;
+  companyNtn: string;
+  accountTitle: string;
+  accountCurrency: string;
+  accountNumber14: string;
+  authorizedPersonName: string;
+  authorizedPersonCnic: string;
+  senderOfficeName: string;
+  senderAddress: string;
+  senderPhone: string;
+  dispatchAttention: string;
+  dispatchRemarks: string;
+}
+
+export type FieldGroup = 'header' | 'remittance' | 'beneficiary' | 'applicant' | 'checkbox';
+
+export interface FieldPlacement {
+  id: string;
+  label: string;
+  group: FieldGroup;
+  xMm: number;
+  yMm: number;
+  fontSizePt: number;
+  maxWidthMm?: number;
+  boxPitchMm?: number;
+  boxGapAfterIndex?: number;
+  boxGapMm?: number;
+  visible: boolean;
+  isCheckmark?: boolean;
+}
+
+export interface PrintOptions {
+  includeBackground: boolean;
+  includeBackPage: boolean;
+  globalOffsetXMm: number;
+  globalOffsetYMm: number;
+  textColor: '#0F172A' | '#1E3A8A' | '#000000';
+  boldText: boolean;
+  formatAmountsWithCommas: boolean;
+  uppercaseText: boolean;
+  dateFormatDDMMMYYYY: boolean;
+}
+
+export interface LabelOptions {
+  layoutMode: 'two-up-a4' | 'single-half-a4';
+  groupingMode: 'per-record' | 'by-cheque';
+  showCutLine: boolean;
+  showAmountWords: boolean;
+  showEnclosureChecklist: boolean;
+  showDateAndSerial: boolean;
+  labelHeaderTitle: string;
+  customFooterNote: string;
+  enclosures: string[];
+}
+
+export interface CustomBackgroundConfig {
+  frontImageUrl: string | null;
+  frontPdfBytes: Uint8Array | null;
+  frontFileName: string;
+  backImageUrl: string | null;
+  backPdfBytes: Uint8Array | null;
+  backFileName: string;
+}
+
+export interface SavedArchiveBatch {
+  id: string;
+  name: string;
+  createdAt: string;
+  branchSummary: string;
+  recordCount: number;
+  totalAmount: number;
+  status: 'Prepared' | 'Printed' | 'Dispatched';
+  records: RemittanceRecord[];
+  defaults: BatchDefaults;
+  notes?: string;
+}
+
+export interface ColumnMapping {
+  serialNo: number;
+  formDate: number;
+  amountFigure: number;
+  amountWords: number;
+  chequeNo: number;
+  chequeDate: number;
+  branch: number;
+  beneficiaryName: number;
+}
