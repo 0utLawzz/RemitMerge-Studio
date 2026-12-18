@@ -66,7 +66,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
     }
     if (status === 'Printed') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7B1F4E]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A1424]">
           <CheckCircle2 className="w-3.5 h-3.5" /> Printed / Archived
         </span>
       );
@@ -92,7 +92,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
         <button
           type="button"
           onClick={onSaveCurrentBatch}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7B1F4E] text-white hover:bg-[#65183f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Archive className="w-4 h-4" />
           Save Current Batch Snapshot
@@ -108,7 +108,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search saved batches by name, branch, or cheque no..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#7B1F4E]"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#7A1424]"
           />
         </div>
         <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
@@ -203,7 +203,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                         <button
                           type="button"
                           onClick={() => onReExportBatchPdf(batch)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md bg-[#7B1F4E] text-white hover:bg-[#65183f] cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md bg-[#7A1424] text-white hover:bg-[#5E0F1B] cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" /> PDF
                         </button>

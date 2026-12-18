@@ -87,13 +87,34 @@ export interface PrintOptions {
   dateFormatDDMMMYYYY: boolean;
 }
 
+export type BrandexLogoKey =
+  | 'modern-horizontal'
+  | 'column-monogram'
+  | 'round-badge'
+  | 'ornate-seal';
+
+export type LabelStyle = 'postal-tag' | 'bank-slip';
+
+export interface PostalRecipient {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  selected: boolean;
+}
+
 export interface LabelOptions {
+  labelStyle: LabelStyle;
+  postalSource: 'records' | 'custom';
+  brandexLogo: BrandexLogoKey;
   layoutMode: 'two-up-a4' | 'single-half-a4';
   groupingMode: 'per-record' | 'by-cheque';
   showCutLine: boolean;
   showAmountWords: boolean;
   showEnclosureChecklist: boolean;
   showDateAndSerial: boolean;
+  showPostalRefBadge: boolean;
   labelHeaderTitle: string;
   customFooterNote: string;
   enclosures: string[];

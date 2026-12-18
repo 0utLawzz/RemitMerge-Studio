@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- **Brandex Law Associates Visual Identity**: Adopted deep crimson (`#7A1424` / `#5B1020`), burnished gold (`#C59B38`), and warm neutral (`#FAF8F7`) theming across the workspace, with header seal branding and 4 selectable Brandex logo variants (`modern-horizontal`, `column-monogram`, `round-badge`, `ornate-seal`).
+- **Half-A4 Postal Print Tag Layout**: Added the structured Half-A4 (`210 × 148.5 mm`) Postal Print Tag (`TO | FROM`, bold navy recipient name, Brandex logo header, blush-rose address panel with crimson city highlight, centered sender address, and vector phone icon cells) alongside the Bank Dispatch Slip layout, supporting both custom recipient tags (seeded with `ATA UR REHMAN`, Gujranwala, `03338888002`) and CSV-merged batches in HTML print and `pdf-lib` PDF export.
+- **Brandex Sender Defaults**: Configured default `FROM` sender details to `ST NO 22, NEAR AL NAFEES HOSPITAL, OPPO THE SPIRIT SCHOOL, FARASH TOWN PHASE II, ISLAMABAD` and `03360015004`.
+- **Spreadsheet Quick-Filters, Auto Rupee Words & Date Pickers**: Added column quick-filter dropdowns for `Form Date`, `Amount (F)`, and `Amount (Words)`, automatic English rupee word generation from `Amount (F)`, and calendar date pickers on `Form Date` and `Dated` table cells.
+
 ## [1.1.1] - 2026-12-16
 
 ### Added

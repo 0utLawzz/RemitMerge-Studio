@@ -1,7 +1,9 @@
 import {
   BatchDefaults,
+  BrandexLogoKey,
   FieldPlacement,
   LabelOptions,
+  PostalRecipient,
   PrintOptions,
   RemittanceRecord,
 } from '../types';
@@ -10,6 +12,25 @@ export const DEFAULT_FRONT_IMAGE = '/assets/aistudio/Z-FRONT_page-0001_9c1d6f81.
 export const DEFAULT_BACK_IMAGE = '/assets/aistudio/Z-BACK_page-0001_3d942f27.jpg';
 export const DEFAULT_FRONT_PDF = '/assets/aistudio/Z-FRONT_dbb67d6a.pdf';
 export const DEFAULT_BACK_PDF = '/assets/aistudio/Z-BACK_bf918623.pdf';
+
+export const BRANDEX_LOGOS: Record<BrandexLogoKey, { label: string; src: string }> = {
+  'modern-horizontal': {
+    label: 'Brandex Horizontal (Get Legal)',
+    src: '/assets/aistudio/Modern_legal_logo_design_bc5683fe_2K_ad76e4df.jpg',
+  },
+  'column-monogram': {
+    label: 'Brandex Column Monogram',
+    src: '/assets/aistudio/Law_firm_logo_design_583c7afe_2K_4ac954b0.jpg',
+  },
+  'round-badge': {
+    label: 'Brandex Round Badge',
+    src: '/assets/aistudio/Create_modern_round_badge_logo_e1e57fe6_2K_9b49396b.jpg',
+  },
+  'ornate-seal': {
+    label: 'Brandex Gold & Crimson Seal',
+    src: '/assets/aistudio/Law_firm_logo_seal_design_d9e7f995_2K_722d59d8.jpg',
+  },
+};
 
 export const SAMPLE_CSV_TEXT = `DATE,AMOUNT (F),AMOUNT (WORDS),C NO,DATE,BRANCH,S#
 08-Sep-26,18000,Eighteen Thousand Rupees,D-62170629,08-Sep-26,0337 - Thanda Pani Branch,1
@@ -45,9 +66,9 @@ export const DEFAULT_BATCH_DEFAULTS: BatchDefaults = {
   accountNumber14: '',
   authorizedPersonName: 'Muhammad Nadeem',
   authorizedPersonCnic: '37402-7362639-',
-  senderOfficeName: 'Remittance & Dispatch Section',
-  senderAddress: 'Head Office Dispatch Desk',
-  senderPhone: '',
+  senderOfficeName: 'BRANDEX LAW ASSOCIATES',
+  senderAddress: 'ST NO 22, NEAR AL NAFEES HOSPITAL, OPPO THE SPIRIT SCHOOL, FARASH TOWN PHASE II, ISLAMABAD',
+  senderPhone: '03360015004',
   dispatchAttention: 'Branch Operations Manager / Remittance Desk',
   dispatchRemarks: 'Handle with care · Official Remittance Instruments Enclosed',
 };
@@ -330,16 +351,31 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
 };
 
 export const DEFAULT_LABEL_OPTIONS: LabelOptions = {
+  labelStyle: 'postal-tag',
+  postalSource: 'custom',
+  brandexLogo: 'modern-horizontal',
   layoutMode: 'two-up-a4',
   groupingMode: 'per-record',
   showCutLine: true,
   showAmountWords: true,
   showEnclosureChecklist: true,
   showDateAndSerial: true,
+  showPostalRefBadge: false,
   labelHeaderTitle: 'OFFICIAL DISPATCH SLIP — REMITTANCE APPLICATION',
   customFooterNote: 'Please verify enclosed cheque & serial reference upon receipt.',
   enclosures: ['Remittance Application Form (Signed)', 'Original Cheque / Instrument', 'Applicant ID / Authority Letter'],
 };
+
+export const DEFAULT_POSTAL_RECIPIENTS: PostalRecipient[] = [
+  {
+    id: 'postal-1',
+    name: 'ATA UR REHMAN',
+    address: 'Al Mehmod Engineering Opp. Shalimar Town, Near Ahsan Marriage Hall, Alipur Chowk, G.T. Road,',
+    city: 'Gujranwala',
+    phone: '03338888002',
+    selected: true,
+  },
+];
 
 export function formatAmountNumber(raw: string, withCommas: boolean): string {
   const cleaned = raw.replace(/,/g, '').trim();

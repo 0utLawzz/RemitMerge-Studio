@@ -1,4 +1,6 @@
 import React from 'react';
+import { Phone } from 'lucide-react';
+import { BRANDEX_LOGOS } from '../data/defaultData';
 import { LabelOptions } from '../types';
 import { DispatchLabelItem } from '../utils/labelGrouping';
 
@@ -8,6 +10,119 @@ interface HalfA4LabelCardProps {
 }
 
 export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options }) => {
+  if (options.labelStyle === 'postal-tag') {
+    const logoSrc = BRANDEX_LOGOS[options.brandexLogo]?.src ?? BRANDEX_LOGOS['modern-horizontal'].src;
+    const isLongName = (item.recipientName || '').length > 22;
+
+    return (
+      <div
+        className="bg-white relative box-border flex flex-col justify-between"
+        style={{
+          width: '210mm',
+          height: '148.5mm',
+          padding: '10mm 12mm',
+        }}
+      >
+        <div className="w-full h-full border-[2.4pt] border-[#5B1020] flex flex-col overflow-hidden bg-white">
+          {/* Row 1: TO | FROM */}
+          <div
+            className="grid grid-cols-12 border-b-[2pt] border-[#5B1020] shrink-0"
+            style={{ height: '11mm' }}
+          >
+            <div className="col-span-7 border-r-[2pt] border-[#5B1020] flex items-center justify-center">
+              <span className="font-display font-bold text-[12.5pt] tracking-wide text-[#5B1020]">
+                TO
+              </span>
+            </div>
+            <div className="col-span-5 flex items-center justify-center">
+              <span className="font-display font-bold text-[12.5pt] tracking-wide text-[#5B1020]">
+                FROM
+              </span>
+            </div>
+          </div>
+
+          {/* Row 2: Recipient Name | Brandex Logo */}
+          <div
+            className="grid grid-cols-12 border-b-[2pt] border-[#5B1020] shrink-0"
+            style={{ height: '28mm' }}
+          >
+            <div className="col-span-7 border-r-[2pt] border-[#5B1020] px-4 flex items-center">
+              <div
+                className={`font-display font-extrabold uppercase tracking-tight text-[#141B4D] leading-tight ${
+                  isLongName ? 'text-[14pt] line-clamp-2' : 'text-[20pt] truncate'
+                }`}
+              >
+                {item.recipientName || 'RECIPIENT NAME'}
+              </div>
+            </div>
+            <div className="col-span-5 p-2 flex items-center justify-center bg-white overflow-hidden">
+              <img
+                src={logoSrc}
+                alt="Brandex Law Associates"
+                referrerPolicy="no-referrer"
+                className="max-h-full max-w-full object-contain"
+              />
+            </div>
+          </div>
+
+          {/* Row 3: Recipient Address + Red City | Sender Address */}
+          <div className="grid grid-cols-12 border-b-[2pt] border-[#5B1020] flex-1 min-h-0">
+            <div className="col-span-7 border-r-[2pt] border-[#5B1020] bg-[#FDF0F0] px-4 py-3 flex flex-col justify-center overflow-hidden">
+              <div className="text-[12pt] font-bold text-[#5B1020] leading-[1.32] whitespace-pre-line break-words">
+                {item.recipientAddress || 'Recipient Street / Office Address'}
+              </div>
+              {item.recipientCity && (
+                <div className="mt-1 font-display font-extrabold text-[18pt] leading-none text-[#CC1D24] tracking-tight">
+                  {item.recipientCity}
+                </div>
+              )}
+            </div>
+            <div className="col-span-5 bg-white px-4 py-3 flex flex-col items-center justify-center text-center overflow-hidden">
+              <div className="text-[10pt] font-bold uppercase text-[#5B1020] leading-[1.38] whitespace-pre-line break-words">
+                {item.senderAddress}
+              </div>
+              {options.showPostalRefBadge && (item.serialRefs.length > 0 || item.chequeNos.length > 0) && (
+                <div className="mt-2 font-mono text-[7.5pt] font-semibold text-slate-500">
+                  {item.serialRefs.length > 0 ? `S# ${item.serialRefs.join(', ')}` : ''}
+                  {item.chequeNos.length > 0 ? ` · ${item.chequeNos.join(', ')}` : ''}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Row 4: Phone Numbers */}
+          <div className="grid grid-cols-12 shrink-0" style={{ height: '19mm' }}>
+            <div className="col-span-7 border-r-[2pt] border-[#5B1020] grid grid-cols-12">
+              <div className="col-span-3 border-r-[2pt] border-[#5B1020] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full border-[2pt] border-slate-900 flex items-center justify-center text-slate-900">
+                  <Phone className="w-5 h-5 fill-slate-900" />
+                </div>
+              </div>
+              <div className="col-span-9 px-3 flex items-center justify-center">
+                <span className="font-mono font-bold text-[15pt] tracking-wide text-[#5B1020]">
+                  {item.recipientPhone || '-'}
+                </span>
+              </div>
+            </div>
+            <div className="col-span-5 grid grid-cols-12">
+              <div className="col-span-4 border-r-[2pt] border-[#5B1020] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full border-[2pt] border-slate-900 flex items-center justify-center text-slate-900">
+                  <Phone className="w-5 h-5 fill-slate-900" />
+                </div>
+              </div>
+              <div className="col-span-8 px-2 flex items-center justify-center">
+                <span className="font-mono font-bold text-[13.5pt] tracking-wide text-[#5B1020]">
+                  {item.senderPhone || '-'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Bank Remittance Dispatch Slip Style (Brandex Crimson & Gold theme)
   return (
     <div
       className="bg-white relative box-border flex flex-col justify-between"
@@ -17,16 +132,16 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
         padding: '9mm 11mm',
       }}
     >
-      <div className="w-full h-full border-[1.2pt] border-slate-900 flex flex-col justify-between overflow-hidden">
+      <div className="w-full h-full border-[1.2pt] border-[#5B1020] flex flex-col justify-between overflow-hidden">
         {/* Header Bar */}
         <div
-          className="bg-[#7B1F4E] text-white px-4 flex items-center justify-between shrink-0"
+          className="bg-[#7A1424] text-white px-4 flex items-center justify-between shrink-0 border-b-[1.5pt] border-[#C59B38]"
           style={{ height: '12mm' }}
         >
           <span className="font-display font-bold text-[9.5pt] tracking-wide truncate">
             {options.labelHeaderTitle}
           </span>
-          <span className="font-mono font-semibold text-[9.5pt] shrink-0 pl-3">
+          <span className="font-mono font-semibold text-[9.5pt] shrink-0 pl-3 text-[#FDE68A]">
             {item.titleTag}
           </span>
         </div>
@@ -41,7 +156,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
               <div className="mt-1 text-[10.5pt] font-bold text-slate-900 leading-tight">
                 Meezan Bank Limited
               </div>
-              <div className="mt-0.5 text-[12.5pt] font-bold text-[#7B1F4E] leading-tight truncate">
+              <div className="mt-0.5 text-[12.5pt] font-bold text-[#7A1424] leading-tight truncate">
                 {item.branch}
               </div>
               <div className="mt-1 text-[8.5pt] text-slate-800 truncate">
@@ -61,7 +176,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
                 From (Applicant / Sender)
               </div>
               <div className="mt-1 text-[9.5pt] font-bold text-slate-900 leading-snug line-clamp-2">
-                {item.senderName || 'Official Remittance Desk'}
+                {item.senderName || 'BRANDEX LAW ASSOCIATES'}
               </div>
               {item.senderAddress && (
                 <div className="mt-0.5 text-[8.2pt] text-slate-700 leading-snug line-clamp-2">
@@ -79,7 +194,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
 
         {/* Instrument & Amount Band */}
         <div
-          className="bg-slate-50 border-b border-slate-300 px-3.5 py-2.5 flex flex-col justify-between"
+          className="bg-[#FDF8F8] border-b border-slate-300 px-3.5 py-2.5 flex flex-col justify-between"
           style={{ height: '38mm' }}
         >
           <div className="grid grid-cols-12 gap-3">
@@ -103,7 +218,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
               <div className="text-[7.2pt] font-bold tracking-wide text-slate-500 uppercase">
                 Amount
               </div>
-              <div className="mt-0.5 font-mono font-bold text-[12pt] text-[#7B1F4E] truncate">
+              <div className="mt-0.5 font-mono font-bold text-[12pt] text-[#7A1424] truncate">
                 {item.totalAmountFormatted}
               </div>
             </div>

@@ -1,5 +1,5 @@
 import { formatAmountNumber, parseNumericAmount } from '../data/defaultData';
-import { BatchDefaults, LabelOptions, RemittanceRecord } from '../types';
+import { BatchDefaults, LabelOptions, PostalRecipient, RemittanceRecord } from '../types';
 
 export interface DispatchLabelItem {
   id: string;
@@ -13,6 +13,10 @@ export interface DispatchLabelItem {
   recordCount: number;
   modeOfTransaction: string;
   currency: string;
+  recipientName: string;
+  recipientAddress: string;
+  recipientCity: string;
+  recipientPhone: string;
   senderName: string;
   senderAddress: string;
   senderPhone: string;
@@ -20,11 +24,46 @@ export interface DispatchLabelItem {
   remarks: string;
 }
 
+export function buildPostalLabelsFromCustom(
+  recipients: PostalRecipient[],
+  defaults: BatchDefaults
+): DispatchLabelItem[] {
+  return recipients
+    .filter((r) => r.selected)
+    .map((r, idx) => ({
+      id: r.id,
+      titleTag: `TAG #${idx + 1}`,
+      branch: r.city || r.name,
+      date: '',
+      serialRefs: [],
+      chequeNos: [],
+      totalAmountFormatted: '',
+      amountWordsSummary: '',
+      recordCount: 1,
+      modeOfTransaction: '',
+      currency: '',
+      recipientName: r.name,
+      recipientAddress: r.address,
+      recipientCity: r.city,
+      recipientPhone: r.phone,
+      senderName: defaults.senderOfficeName || defaults.accountTitle || 'BRANDEX LAW ASSOCIATES',
+      senderAddress: defaults.senderAddress,
+      senderPhone: defaults.senderPhone,
+      attention: defaults.dispatchAttention,
+      remarks: '',
+    }));
+}
+
 export function buildDispatchLabels(
   records: RemittanceRecord[],
   defaults: BatchDefaults,
-  options: LabelOptions
+  options: LabelOptions,
+  postalRecipients: PostalRecipient[] = []
 ): DispatchLabelItem[] {
+  if (options.labelStyle === 'postal-tag' && options.postalSource === 'custom') {
+    return buildPostalLabelsFromCustom(postalRecipients, defaults);
+  }
+
   const active = records.filter((r) => r.selected);
   if (active.length === 0) return [];
 
@@ -33,6 +72,11 @@ export function buildDispatchLabels(
       const currency = rec.currency ?? defaults.currency;
       const mode = rec.modeOfTransaction ?? defaults.modeOfTransaction;
       const amtFmt = formatAmountNumber(rec.amountFigure, true);
+      const recName = rec.beneficiaryName || defaults.beneficiaryName || rec.branch || 'Recipient';
+      const recAddr = rec.beneficiaryAddress || defaults.beneficiaryAddress || rec.branch || '';
+      const recCity = rec.beneficiaryCity || defaults.beneficiaryCity || '';
+      const recPhone = rec.beneficiaryContact || defaults.beneficiaryContact || '';
+
       return {
         id: `lbl-${rec.id}`,
         titleTag: `S# ${rec.serialNo}`,
@@ -45,6 +89,10 @@ export function buildDispatchLabels(
         recordCount: 1,
         modeOfTransaction: mode,
         currency,
+        recipientName: recName,
+        recipientAddress: recAddr,
+        recipientCity: recCity,
+        recipientPhone: recPhone,
         senderName: defaults.accountTitle || defaults.senderOfficeName,
         senderAddress: defaults.senderAddress,
         senderPhone: defaults.senderPhone,
@@ -89,6 +137,10 @@ export function buildDispatchLabels(
       recordCount: groupRows.length,
       modeOfTransaction: mode,
       currency,
+      recipientName: first.beneficiaryName || defaults.beneficiaryName || first.branch || 'Recipient',
+      recipientAddress: first.beneficiaryAddress || defaults.beneficiaryAddress || first.branch || '',
+      recipientCity: first.beneficiaryCity || defaults.beneficiaryCity || '',
+      recipientPhone: first.beneficiaryContact || defaults.beneficiaryContact || '',
       senderName: defaults.accountTitle || defaults.senderOfficeName,
       senderAddress: defaults.senderAddress,
       senderPhone: defaults.senderPhone,

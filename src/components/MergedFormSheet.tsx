@@ -114,8 +114,8 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
                 color: printOptions.textColor,
               }}
               className={`leading-none ${
-                interactive ? 'cursor-pointer hover:bg-[#7B1F4E]/10 rounded px-0.5' : ''
-              } ${isSelected ? 'ring-1 ring-[#7B1F4E] bg-[#7B1F4E]/10' : ''}`}
+                interactive ? 'cursor-pointer hover:bg-[#7A1424]/10 rounded px-0.5' : ''
+              } ${isSelected ? 'ring-1 ring-[#7A1424] bg-[#7A1424]/10' : ''}`}
             >
               <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
                 <path
@@ -150,8 +150,8 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
                 color: printOptions.textColor,
               }}
               className={`leading-none ${
-                interactive ? 'cursor-pointer hover:bg-[#7B1F4E]/10 rounded px-0.5' : ''
-              } ${isSelected ? 'ring-1 ring-[#7B1F4E] bg-[#7B1F4E]/10' : ''}`}
+                interactive ? 'cursor-pointer hover:bg-[#7A1424]/10 rounded px-0.5' : ''
+              } ${isSelected ? 'ring-1 ring-[#7A1424] bg-[#7A1424]/10' : ''}`}
             >
               <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
                 <path
@@ -186,8 +186,8 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
                 color: printOptions.textColor,
               }}
               className={`leading-none ${
-                interactive ? 'cursor-pointer hover:bg-[#7B1F4E]/10 rounded px-0.5' : ''
-              } ${isSelected ? 'ring-1 ring-[#7B1F4E] bg-[#7B1F4E]/10' : ''}`}
+                interactive ? 'cursor-pointer hover:bg-[#7A1424]/10 rounded px-0.5' : ''
+              } ${isSelected ? 'ring-1 ring-[#7A1424] bg-[#7A1424]/10' : ''}`}
             >
               <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
                 <path
@@ -230,8 +230,8 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
                 width: `${14 * pitch + gapMm}mm`,
                 height: '5mm',
               }}
-              className={`${interactive ? 'cursor-move hover:bg-[#7B1F4E]/10' : ''} ${
-                isSelected ? 'ring-1 ring-[#7B1F4E] bg-[#7B1F4E]/10' : ''
+              className={`${interactive ? 'cursor-move hover:bg-[#7A1424]/10' : ''} ${
+                isSelected ? 'ring-1 ring-[#7A1424] bg-[#7A1424]/10' : ''
               }`}
             >
               {Array.from({ length: digits.length }).map((_, i) => {
@@ -273,8 +273,8 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
               whiteSpace: 'nowrap',
             }}
             className={`${
-              interactive ? 'cursor-move hover:bg-[#7B1F4E]/10 rounded-xs px-0.5' : ''
-            } ${isSelected ? 'ring-1 ring-[#7B1F4E] bg-[#7B1F4E]/10 z-10' : ''}`}
+              interactive ? 'cursor-move hover:bg-[#7A1424]/10 rounded-xs px-0.5' : ''
+            } ${isSelected ? 'ring-1 ring-[#7A1424] bg-[#7A1424]/10 z-10' : ''}`}
             title={interactive ? `${field.label} — drag to reposition` : undefined}
           >
             {displayValue}

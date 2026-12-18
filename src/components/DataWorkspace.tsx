@@ -281,7 +281,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
             <span aria-hidden="true">·</span>
             <span className="font-medium text-slate-900">{selectedRecords.length} selected for merge</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono font-medium text-[#7B1F4E]">
+            <span className="font-mono font-medium text-[#7A1424]">
               PKR {totalSelectedAmount.toLocaleString('en-PK')}
             </span>
             <span aria-hidden="true">·</span>
@@ -303,7 +303,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7B1F4E] text-white hover:bg-[#65183f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Upload className="w-4 h-4" />
             Import CSV
@@ -375,7 +375,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={applyPendingImport}
-                className="px-4 py-1.5 text-sm font-medium rounded-lg bg-[#7B1F4E] text-white hover:bg-[#65183f] cursor-pointer"
+                className="px-4 py-1.5 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] cursor-pointer"
               >
                 Import {pendingGrid.rows.length} Rows
               </button>
@@ -394,7 +394,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                       [mf.key]: Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#7B1F4E]/30 focus:border-[#7B1F4E]"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#7A1424]/30 focus:border-[#7A1424]"
                 >
                   <option value={-1}>— Not Mapped —</option>
                   {pendingGrid.headers.map((header, idx) => (
@@ -418,7 +418,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by S#, cheque no, branch, or amount..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7B1F4E]/25 focus:border-[#7B1F4E]"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7A1424]/25 focus:border-[#7A1424]"
           />
         </div>
 
@@ -452,7 +452,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
               onClick={() => setChequeFilter(cNo)}
               className={`px-3 py-1.5 text-xs font-mono font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 chequeFilter === cNo
-                  ? 'bg-[#7B1F4E] text-white'
+                  ? 'bg-[#7A1424] text-white'
                   : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -474,7 +474,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-[#7B1F4E] text-white hover:bg-[#65183f] cursor-pointer"
+              className="px-4 py-2 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] cursor-pointer"
             >
               Import CSV File
             </button>
@@ -499,7 +499,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                       checked={allFilteredSelected}
                       onChange={toggleAllFiltered}
                       aria-label="Select all visible rows"
-                      className="w-4 h-4 rounded border-slate-300 accent-[#7B1F4E] cursor-pointer"
+                      className="w-4 h-4 rounded border-slate-300 accent-[#7A1424] cursor-pointer"
                     />
                   </th>
                   <th className="py-2.5 px-2 w-16">S#</th>
@@ -517,7 +517,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                       }}
                       className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                         columnFilters.formDate !== 'ALL'
-                          ? 'bg-[#7B1F4E]/10 text-[#7B1F4E]'
+                          ? 'bg-[#7A1424]/10 text-[#7A1424]'
                           : 'hover:bg-slate-200/70 text-slate-700'
                       }`}
                       title="Filter by Form Date"
@@ -548,7 +548,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                       }}
                       className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                         columnFilters.amountFigure !== 'ALL'
-                          ? 'bg-[#7B1F4E]/10 text-[#7B1F4E]'
+                          ? 'bg-[#7A1424]/10 text-[#7A1424]'
                           : 'hover:bg-slate-200/70 text-slate-700'
                       }`}
                       title="Filter by Amount (F)"
@@ -575,7 +575,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                       }}
                       className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                         columnFilters.amountWords !== 'ALL'
-                          ? 'bg-[#7B1F4E]/10 text-[#7B1F4E]'
+                          ? 'bg-[#7A1424]/10 text-[#7A1424]'
                           : 'hover:bg-slate-200/70 text-slate-700'
                       }`}
                       title="Filter by Amount (Words)"
@@ -610,7 +610,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                         checked={rec.selected}
                         onChange={(e) => updateField(rec.id, 'selected', e.target.checked)}
                         aria-label={`Select record ${rec.serialNo}`}
-                        className="w-4 h-4 rounded border-slate-300 accent-[#7B1F4E] cursor-pointer"
+                        className="w-4 h-4 rounded border-slate-300 accent-[#7A1424] cursor-pointer"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -618,7 +618,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                         type="text"
                         value={rec.serialNo}
                         onChange={(e) => updateField(rec.id, 'serialNo', e.target.value)}
-                        className="w-full font-mono text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+                        className="w-full font-mono text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -627,10 +627,10 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                           type="text"
                           value={formatDateDDMMMYYYY(rec.formDate) || rec.formDate}
                           onChange={(e) => updateField(rec.id, 'formDate', e.target.value)}
-                          className="w-full font-mono text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded pl-1.5 pr-6 py-1 focus:outline-none"
+                          className="w-full font-mono text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded pl-1.5 pr-6 py-1 focus:outline-none"
                         />
                         <div
-                          className="relative w-5 h-5 shrink-0 -ml-5 flex items-center justify-center text-slate-400 hover:text-[#7B1F4E] rounded"
+                          className="relative w-5 h-5 shrink-0 -ml-5 flex items-center justify-center text-slate-400 hover:text-[#7A1424] rounded"
                           title="Pick date from calendar"
                         >
                           <Calendar className="w-3.5 h-3.5 pointer-events-none" />
@@ -654,7 +654,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                         value={rec.amountFigure}
                         onChange={(e) => updateField(rec.id, 'amountFigure', e.target.value)}
                         title={`Formatted: ${formatAmountNumber(rec.amountFigure, true)} (auto-updates Amount in Words)`}
-                        className="w-full text-right font-mono font-medium text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+                        className="w-full text-right font-mono font-medium text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
                       />
                     </td>
                     <td className="py-1.5 px-3">
@@ -663,7 +663,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                         value={rec.amountWords}
                         onChange={(e) => updateField(rec.id, 'amountWords', e.target.value)}
                         placeholder="Auto-filled from Amount (F)"
-                        className="w-full text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+                        className="w-full text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -671,7 +671,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                         type="text"
                         value={rec.chequeNo}
                         onChange={(e) => updateField(rec.id, 'chequeNo', e.target.value)}
-                        className="w-full font-mono text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+                        className="w-full font-mono text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -680,10 +680,10 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                           type="text"
                           value={formatDateDDMMMYYYY(rec.chequeDate) || rec.chequeDate}
                           onChange={(e) => updateField(rec.id, 'chequeDate', e.target.value)}
-                          className="w-full font-mono text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded pl-1.5 pr-6 py-1 focus:outline-none"
+                          className="w-full font-mono text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded pl-1.5 pr-6 py-1 focus:outline-none"
                         />
                         <div
-                          className="relative w-5 h-5 shrink-0 -ml-5 flex items-center justify-center text-slate-400 hover:text-[#7B1F4E] rounded"
+                          className="relative w-5 h-5 shrink-0 -ml-5 flex items-center justify-center text-slate-400 hover:text-[#7A1424] rounded"
                           title="Pick cheque date from calendar"
                         >
                           <Calendar className="w-3.5 h-3.5 pointer-events-none" />
@@ -706,7 +706,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                         type="text"
                         value={rec.branch}
                         onChange={(e) => updateField(rec.id, 'branch', e.target.value)}
-                        className="w-full text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+                        className="w-full text-xs bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
                       />
                     </td>
                     <td className="py-1.5 px-3">
@@ -715,7 +715,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                         value={rec.beneficiaryName ?? ''}
                         placeholder="Uses Batch Default"
                         onChange={(e) => updateField(rec.id, 'beneficiaryName', e.target.value)}
-                        className="w-full text-xs placeholder:text-slate-400 bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+                        className="w-full text-xs placeholder:text-slate-400 bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
                       />
                     </td>
                     <td className="py-1.5 px-3">
@@ -724,7 +724,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                         value={rec.companyNtn ?? ''}
                         placeholder="Uses Batch Default"
                         onChange={(e) => updateField(rec.id, 'companyNtn', e.target.value)}
-                        className="w-full font-mono text-xs placeholder:text-slate-400 bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7B1F4E] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+                        className="w-full font-mono text-xs placeholder:text-slate-400 bg-transparent border border-transparent hover:border-slate-200 focus:border-[#7A1424] focus:bg-white rounded px-1.5 py-1 focus:outline-none"
                       />
                     </td>
                     <td className="py-1.5 pl-2 pr-4 text-right">
@@ -733,7 +733,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                           type="button"
                           onClick={() => onPreviewRecord(rec.id)}
                           title="Preview this record on form"
-                          className="p-1.5 rounded text-slate-500 hover:text-[#7B1F4E] hover:bg-slate-100 transition-colors cursor-pointer"
+                          className="p-1.5 rounded text-slate-500 hover:text-[#7A1424] hover:bg-slate-100 transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -789,7 +789,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                   setColumnFilters((prev) => ({ ...prev, [openFilterMenu.key]: 'ALL' }));
                   setOpenFilterMenu(null);
                 }}
-                className="text-[#7B1F4E] hover:underline font-medium cursor-pointer"
+                className="text-[#7A1424] hover:underline font-medium cursor-pointer"
               >
                 Reset
               </button>
@@ -810,7 +810,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                     setColumnFilters((prev) => ({ ...prev, formDate: picked }));
                     setOpenFilterMenu(null);
                   }}
-                  className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#7B1F4E]"
+                  className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#7A1424]"
                 />
               </label>
             </div>
@@ -825,7 +825,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
               }}
               className={`w-full text-left px-2.5 py-1.5 rounded-md flex items-center justify-between transition-colors cursor-pointer ${
                 columnFilters[openFilterMenu.key] === 'ALL'
-                  ? 'bg-[#7B1F4E]/10 text-[#7B1F4E] font-semibold'
+                  ? 'bg-[#7A1424]/10 text-[#7A1424] font-semibold'
                   : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -849,7 +849,7 @@ export const DataWorkspace: React.FC<DataWorkspaceProps> = ({
                   }}
                   className={`w-full text-left px-2.5 py-1.5 rounded-md flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#7B1F4E]/10 text-[#7B1F4E] font-semibold'
+                      ? 'bg-[#7A1424]/10 text-[#7A1424] font-semibold'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >

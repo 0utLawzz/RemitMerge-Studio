@@ -7,11 +7,13 @@ import { HalfA4LabelCard } from './components/HalfA4LabelSheet';
 import { MergedFormSheet } from './components/MergedFormSheet';
 import { RecordsArchiveWorkspace } from './components/RecordsArchiveWorkspace';
 import {
+  BRANDEX_LOGOS,
   DEFAULT_BACK_IMAGE,
   DEFAULT_BATCH_DEFAULTS,
   DEFAULT_FIELD_PLACEMENTS,
   DEFAULT_FRONT_IMAGE,
   DEFAULT_LABEL_OPTIONS,
+  DEFAULT_POSTAL_RECIPIENTS,
   DEFAULT_PRINT_OPTIONS,
   createInitialSampleRecords,
   parseNumericAmount,
@@ -21,6 +23,7 @@ import {
   CustomBackgroundConfig,
   FieldPlacement,
   LabelOptions,
+  PostalRecipient,
   PrintOptions,
   RemittanceRecord,
   SavedArchiveBatch,
@@ -39,6 +42,7 @@ const STORAGE_KEYS = {
   placements: 'remitmerge_placements_v1',
   printOptions: 'remitmerge_print_options_v1',
   labelOptions: 'remitmerge_label_options_v1',
+  postalRecipients: 'remitmerge_postal_recipients_v1',
   archives: 'remitmerge_archives_v1',
 };
 
@@ -61,11 +65,18 @@ export default function App() {
   const [activeRecordId, setActiveRecordId] = useState<string>(() => records[0]?.id ?? '');
   const [defaults, setDefaults] = useState<BatchDefaults>(() => {
     const saved = loadJson<Partial<BatchDefaults>>(STORAGE_KEYS.defaults, {});
+    const isOldSender = !saved.senderAddress || saved.senderAddress === 'Head Office Dispatch Desk';
     return {
       ...DEFAULT_BATCH_DEFAULTS,
       ...saved,
       authorizedPersonName: saved.authorizedPersonName ?? DEFAULT_BATCH_DEFAULTS.authorizedPersonName,
       authorizedPersonCnic: saved.authorizedPersonCnic ?? DEFAULT_BATCH_DEFAULTS.authorizedPersonCnic,
+      senderOfficeName:
+        !saved.senderOfficeName || saved.senderOfficeName === 'Remittance & Dispatch Section'
+          ? DEFAULT_BATCH_DEFAULTS.senderOfficeName
+          : saved.senderOfficeName,
+      senderAddress: isOldSender ? DEFAULT_BATCH_DEFAULTS.senderAddress : saved.senderAddress!,
+      senderPhone: !saved.senderPhone ? DEFAULT_BATCH_DEFAULTS.senderPhone : saved.senderPhone,
     };
   });
   const [placements, setPlacements] = useState<FieldPlacement[]>(() => {
@@ -82,8 +93,15 @@ export default function App() {
       dateFormatDDMMMYYYY: saved.dateFormatDDMMMYYYY ?? true,
     };
   });
-  const [labelOptions, setLabelOptions] = useState<LabelOptions>(() =>
-    loadJson(STORAGE_KEYS.labelOptions, DEFAULT_LABEL_OPTIONS)
+  const [labelOptions, setLabelOptions] = useState<LabelOptions>(() => {
+    const saved = loadJson<Partial<LabelOptions>>(STORAGE_KEYS.labelOptions, {});
+    return {
+      ...DEFAULT_LABEL_OPTIONS,
+      ...saved,
+    };
+  });
+  const [postalRecipients, setPostalRecipients] = useState<PostalRecipient[]>(() =>
+    loadJson(STORAGE_KEYS.postalRecipients, DEFAULT_POSTAL_RECIPIENTS)
   );
   const [archives, setArchives] = useState<SavedArchiveBatch[]>(() =>
     loadJson(STORAGE_KEYS.archives, [])
@@ -118,6 +136,9 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.labelOptions, JSON.stringify(labelOptions));
   }, [labelOptions]);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.postalRecipients, JSON.stringify(postalRecipients));
+  }, [postalRecipients]);
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.archives, JSON.stringify(archives));
   }, [archives]);
@@ -176,12 +197,17 @@ export default function App() {
   const handleExportLabelsPdf = async () => {
     try {
       setIsExporting(true);
-      const items = buildDispatchLabels(records, defaults, labelOptions);
+      const items = buildDispatchLabels(records, defaults, labelOptions, postalRecipients);
       const pdfBytes = await exportDispatchLabelsPdf({ items, options: labelOptions });
-      const filename = `Dispatch_Labels_HalfA4_${new Date().toISOString().slice(0, 10)}.pdf`;
+      const filename =
+        labelOptions.labelStyle === 'postal-tag'
+          ? `Brandex_Postal_Tags_HalfA4_${new Date().toISOString().slice(0, 10)}.pdf`
+          : `Dispatch_Labels_HalfA4_${new Date().toISOString().slice(0, 10)}.pdf`;
       downloadBytesAsFile(pdfBytes, filename);
-      saveBatchToArchive('Dispatched');
-      showToast(`Exported ${items.length} Half-A4 dispatch labels to ${filename}`);
+      if (labelOptions.postalSource === 'records' || labelOptions.labelStyle === 'bank-slip') {
+        saveBatchToArchive('Dispatched');
+      }
+      showToast(`Exported ${items.length} Half-A4 tags to ${filename}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Label PDF export failed');
     } finally {
@@ -197,13 +223,15 @@ export default function App() {
 
   const handlePrintLabels = () => {
     setPrintTarget('labels');
-    saveBatchToArchive('Dispatched');
+    if (labelOptions.postalSource === 'records' || labelOptions.labelStyle === 'bank-slip') {
+      saveBatchToArchive('Dispatched');
+    }
     setTimeout(() => window.print(), 80);
   };
 
   const labelItems = useMemo(
-    () => buildDispatchLabels(records, defaults, labelOptions),
-    [records, defaults, labelOptions]
+    () => buildDispatchLabels(records, defaults, labelOptions, postalRecipients),
+    [records, defaults, labelOptions, postalRecipients]
   );
 
   const labelPages = useMemo(() => {
@@ -222,11 +250,11 @@ export default function App() {
       return (
         <button
           type="button"
-          disabled={selectedRecords.length === 0 || isExporting}
+          disabled={labelItems.length === 0 || isExporting}
           onClick={handleExportLabelsPdf}
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7B1F4E] text-white hover:bg-[#65183f] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          Export Labels PDF
+          Export Tags PDF
         </button>
       );
     }
@@ -235,7 +263,7 @@ export default function App() {
         type="button"
         disabled={selectedRecords.length === 0 || isExporting}
         onClick={handleExportFormsPdf}
-        className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7B1F4E] text-white hover:bg-[#65183f] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         Export Archive PDF
       </button>
@@ -244,9 +272,9 @@ export default function App() {
 
   return (
     <>
-      <div className="no-print min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <div className="no-print min-h-screen flex flex-col bg-[#FAF8F7] text-slate-900">
         {/* Top Bar Contract: Brand wordmark — 4 single-line nav links — 1 primary CTA */}
-        <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3.5">
+        <header className="sticky top-0 z-30 bg-white border-b border-[#C59B38]/35 px-6 py-3">
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-8">
             <a
               href="#top"
@@ -254,9 +282,15 @@ export default function App() {
                 e.preventDefault();
                 setActiveTab('merge');
               }}
-              className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#5B1020] whitespace-nowrap shrink-0"
             >
-              RemitMerge Studio
+              <img
+                src={BRANDEX_LOGOS['round-badge'].src}
+                alt="Brandex Law Associates"
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-full object-cover border border-[#C59B38]/60 shrink-0"
+              />
+              <span>Brandex Studio</span>
             </a>
 
             <nav className="flex items-center gap-6 overflow-x-auto text-sm font-medium">
@@ -264,7 +298,7 @@ export default function App() {
                 [
                   { id: 'data', label: 'Data & Import' },
                   { id: 'merge', label: 'Form Merge' },
-                  { id: 'labels', label: 'Dispatch Labels' },
+                  { id: 'labels', label: 'Dispatch & Postal Tags' },
                   { id: 'records', label: 'Saved Records' },
                 ] as { id: WorkspaceTab; label: string }[]
               ).map((tab) => {
@@ -276,8 +310,8 @@ export default function App() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'border-[#7B1F4E] text-slate-900 font-semibold'
-                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'
+                        ? 'border-[#7A1424] text-[#5B1020] font-semibold'
+                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-[#C59B38]/50'
                     }`}
                   >
                     {tab.label}
@@ -341,6 +375,8 @@ export default function App() {
               onChangeDefaults={setDefaults}
               labelOptions={labelOptions}
               onChangeLabelOptions={setLabelOptions}
+              postalRecipients={postalRecipients}
+              onChangePostalRecipients={setPostalRecipients}
               onExportLabelsPdf={handleExportLabelsPdf}
               onPrintLabels={handlePrintLabels}
               isExporting={isExporting}

@@ -1,5 +1,6 @@
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from 'pdf-lib';
 import {
+  BRANDEX_LOGOS,
   CURRENCY_CHECKBOX_POSITIONS,
   DEFAULT_BACK_PDF,
   DEFAULT_FRONT_PDF,
@@ -52,6 +53,34 @@ function sanitizeWinAnsi(text: string): string {
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ');
 }
 
+function wrapTextLines(
+  text: string,
+  maxWidthPt: number,
+  font: PDFFont,
+  fontSize: number
+): string[] {
+  const clean = sanitizeWinAnsi(text).trim();
+  if (!clean) return [];
+  const paragraphs = clean.split(/\r?\n/);
+  const lines: string[] = [];
+
+  for (const para of paragraphs) {
+    const words = para.trim().split(/\s+/);
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidthPt) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+  }
+  return lines;
+}
+
 function drawVectorCheckmark(
   page: PDFPage,
   xMm: number,
@@ -62,7 +91,6 @@ function drawVectorCheckmark(
 ) {
   const cx = mmXToPt(xMm, pageWidthPt);
   const cy = mmYFromTopToPt(yMm, pageHeightPt);
-  // Crisp check stroke anchored near checkbox center
   page.drawLine({
     start: { x: cx - 2.2, y: cy + 1.2 },
     end: { x: cx - 0.3, y: cy - 1.2 },
@@ -261,7 +289,282 @@ export async function exportMergedFormsPdf(params: {
   return await outPdf.save();
 }
 
-function drawHalfA4LabelSlot(
+function drawPhoneIconVector(
+  page: PDFPage,
+  cxPt: number,
+  cyPt: number,
+  radiusPt: number,
+  color: ReturnType<typeof rgb>
+) {
+  page.drawCircle({
+    x: cxPt,
+    y: cyPt,
+    size: radiusPt,
+    borderColor: color,
+    borderWidth: 1.8,
+  });
+  // Crisp geometric handset inside circle
+  page.drawLine({
+    start: { x: cxPt - radiusPt * 0.42, y: cyPt - radiusPt * 0.28 },
+    end: { x: cxPt + radiusPt * 0.28, y: cyPt + radiusPt * 0.42 },
+    thickness: 2.2,
+    color,
+  });
+  page.drawCircle({ x: cxPt - radiusPt * 0.32, y: cyPt - radiusPt * 0.38, size: 2.4, color });
+  page.drawCircle({ x: cxPt + radiusPt * 0.36, y: cyPt + radiusPt * 0.32, size: 2.4, color });
+}
+
+function drawPostalTagHalfA4Slot(
+  page: PDFPage,
+  item: DispatchLabelItem,
+  slotTopMm: number,
+  options: LabelOptions,
+  fonts: { regular: PDFFont; bold: PDFFont; mono: PDFFont },
+  logoImage: PDFImage | null,
+  pageHeightPt: number
+) {
+  const yFromTop = (localMm: number) => pageHeightPt - (slotTopMm + localMm) * MM_TO_PT;
+  const xFromLeft = (mm: number) => mm * MM_TO_PT;
+
+  const burgundy = rgb(0.357, 0.063, 0.125); // #5B1020
+  const navy = rgb(0.078, 0.106, 0.302); // #141B4D
+  const vividRed = rgb(0.8, 0.114, 0.141); // #CC1D24
+  const blush = rgb(0.992, 0.941, 0.941); // #FDF0F0
+  const black = rgb(0.06, 0.08, 0.12);
+
+  const marginX = 12;
+  const marginY = 10;
+  const boxW = A4_WIDTH_MM - marginX * 2; // 186mm
+  const boxH = HALF_A4_HEIGHT_MM - marginY * 2; // 128.5mm
+  const splitX = marginX + 108; // 58% left TO, 42% right FROM
+
+  const row1H = 11;
+  const row2H = 28;
+  const row4H = 19;
+  const row3H = boxH - row1H - row2H - row4H; // 70.5mm
+
+  // Soft blush fill on TO Address cell
+  page.drawRectangle({
+    x: xFromLeft(marginX),
+    y: yFromTop(marginY + row1H + row2H + row3H),
+    width: (splitX - marginX) * MM_TO_PT,
+    height: row3H * MM_TO_PT,
+    color: blush,
+  });
+
+  // Outer Frame
+  page.drawRectangle({
+    x: xFromLeft(marginX),
+    y: yFromTop(marginY + boxH),
+    width: boxW * MM_TO_PT,
+    height: boxH * MM_TO_PT,
+    borderColor: burgundy,
+    borderWidth: 2.3,
+  });
+
+  // Vertical center split
+  page.drawLine({
+    start: { x: xFromLeft(splitX), y: yFromTop(marginY) },
+    end: { x: xFromLeft(splitX), y: yFromTop(marginY + boxH) },
+    thickness: 1.9,
+    color: burgundy,
+  });
+
+  // Horizontal row dividers
+  [row1H, row1H + row2H, row1H + row2H + row3H].forEach((offsetMm) => {
+    page.drawLine({
+      start: { x: xFromLeft(marginX), y: yFromTop(marginY + offsetMm) },
+      end: { x: xFromLeft(marginX + boxW), y: yFromTop(marginY + offsetMm) },
+      thickness: 1.9,
+      color: burgundy,
+    });
+  });
+
+  // Row 1: TO | FROM centered headers
+  const toHeaderW = fonts.bold.widthOfTextAtSize('TO', 12.5);
+  page.drawText('TO', {
+    x: xFromLeft(marginX) + ((splitX - marginX) * MM_TO_PT - toHeaderW) / 2,
+    y: yFromTop(marginY + 7.4),
+    size: 12.5,
+    font: fonts.bold,
+    color: burgundy,
+  });
+
+  const fromHeaderW = fonts.bold.widthOfTextAtSize('FROM', 12.5);
+  page.drawText('FROM', {
+    x: xFromLeft(splitX) + ((marginX + boxW - splitX) * MM_TO_PT - fromHeaderW) / 2,
+    y: yFromTop(marginY + 7.4),
+    size: 12.5,
+    font: fonts.bold,
+    color: burgundy,
+  });
+
+  // Row 2 Left: Recipient Name (Bold Navy Uppercase)
+  const nameText = sanitizeWinAnsi((item.recipientName || 'RECIPIENT NAME').toUpperCase());
+  const nameMaxW = (splitX - marginX - 8) * MM_TO_PT;
+  let nameSize = 19;
+  while (fonts.bold.widthOfTextAtSize(nameText, nameSize) > nameMaxW && nameSize > 11.5) {
+    nameSize -= 0.5;
+  }
+  const nameLines = wrapTextLines(nameText, nameMaxW, fonts.bold, nameSize).slice(0, 2);
+  nameLines.forEach((ln, idx) => {
+    const startY =
+      nameLines.length === 1
+        ? marginY + row1H + row2H * 0.62
+        : marginY + row1H + row2H * 0.44 + idx * 7.2;
+    page.drawText(ln, {
+      x: xFromLeft(marginX + 4),
+      y: yFromTop(startY),
+      size: nameSize,
+      font: fonts.bold,
+      color: navy,
+    });
+  });
+
+  // Row 2 Right: Brandex Logo Image
+  if (logoImage) {
+    const cellW = (marginX + boxW - splitX - 6) * MM_TO_PT;
+    const cellH = (row2H - 4) * MM_TO_PT;
+    const dims = logoImage.scaleToFit(cellW, cellH);
+    const imgX = xFromLeft(splitX + 3) + (cellW - dims.width) / 2;
+    const imgY = yFromTop(marginY + row1H + row2H - 2) + (cellH - dims.height) / 2;
+    page.drawImage(logoImage, {
+      x: imgX,
+      y: imgY,
+      width: dims.width,
+      height: dims.height,
+    });
+  }
+
+  // Row 3 Left: Recipient Address + Bold Red City
+  const addrMaxW = (splitX - marginX - 8) * MM_TO_PT;
+  const addrLines = wrapTextLines(item.recipientAddress || '', addrMaxW, fonts.bold, 11.5).slice(0, 5);
+  const cityText = sanitizeWinAnsi(item.recipientCity || '');
+  const totalBlockLines = addrLines.length + (cityText ? 1.4 : 0);
+  const addrStartMm = marginY + row1H + row2H + Math.max(8, (row3H - totalBlockLines * 5.6) / 2 + 2);
+
+  addrLines.forEach((ln, idx) => {
+    page.drawText(ln, {
+      x: xFromLeft(marginX + 4),
+      y: yFromTop(addrStartMm + idx * 5.6),
+      size: 11.5,
+      font: fonts.bold,
+      color: burgundy,
+    });
+  });
+
+  if (cityText) {
+    const cityY = addrStartMm + addrLines.length * 5.6 + 2.5;
+    drawFittedText(
+      page,
+      cityText,
+      xFromLeft(marginX + 4),
+      yFromTop(cityY),
+      17.5,
+      addrMaxW,
+      fonts.bold,
+      vividRed
+    );
+  }
+
+  // Row 3 Right: Sender Address (Centered Bold Burgundy Uppercase)
+  const senderMaxW = (marginX + boxW - splitX - 8) * MM_TO_PT;
+  const senderLines = wrapTextLines(
+    (item.senderAddress || '').toUpperCase(),
+    senderMaxW,
+    fonts.bold,
+    9.8
+  ).slice(0, 6);
+  const senderStartMm =
+    marginY + row1H + row2H + Math.max(8, (row3H - senderLines.length * 5.0) / 2 + 2);
+
+  senderLines.forEach((ln, idx) => {
+    const lw = fonts.bold.widthOfTextAtSize(ln, 9.8);
+    page.drawText(ln, {
+      x: xFromLeft(splitX) + ((marginX + boxW - splitX) * MM_TO_PT - lw) / 2,
+      y: yFromTop(senderStartMm + idx * 5.0),
+      size: 9.8,
+      font: fonts.bold,
+      color: burgundy,
+    });
+  });
+
+  if (options.showPostalRefBadge && (item.serialRefs.length > 0 || item.chequeNos.length > 0)) {
+    const refStr = sanitizeWinAnsi(
+      `${item.serialRefs.length ? `S# ${item.serialRefs.join(', ')}` : ''}${
+        item.chequeNos.length ? ` | ${item.chequeNos.join(', ')}` : ''
+      }`
+    );
+    const rw = fonts.mono.widthOfTextAtSize(refStr, 7.5);
+    page.drawText(refStr, {
+      x: xFromLeft(splitX) + ((marginX + boxW - splitX) * MM_TO_PT - rw) / 2,
+      y: yFromTop(marginY + row1H + row2H + row3H - 4),
+      size: 7.5,
+      font: fonts.mono,
+      color: rgb(0.39, 0.45, 0.54),
+    });
+  }
+
+  // Row 4: Phone Numbers with Circular Phone Icons
+  const row4Top = marginY + row1H + row2H + row3H;
+  const row4CenterY = yFromTop(row4Top + row4H / 2);
+
+  // Left phone icon split
+  const leftIconBoxW = 21;
+  page.drawLine({
+    start: { x: xFromLeft(marginX + leftIconBoxW), y: yFromTop(row4Top) },
+    end: { x: xFromLeft(marginX + leftIconBoxW), y: yFromTop(row4Top + row4H) },
+    thickness: 1.9,
+    color: burgundy,
+  });
+  drawPhoneIconVector(
+    page,
+    xFromLeft(marginX + leftIconBoxW / 2),
+    row4CenterY,
+    5.2 * MM_TO_PT,
+    black
+  );
+  const leftPhoneText = sanitizeWinAnsi(item.recipientPhone || '-');
+  const leftPhoneW = fonts.bold.widthOfTextAtSize(leftPhoneText, 14.5);
+  page.drawText(leftPhoneText, {
+    x:
+      xFromLeft(marginX + leftIconBoxW) +
+      ((splitX - (marginX + leftIconBoxW)) * MM_TO_PT - leftPhoneW) / 2,
+    y: yFromTop(row4Top + row4H * 0.62),
+    size: 14.5,
+    font: fonts.bold,
+    color: burgundy,
+  });
+
+  // Right phone icon split
+  const rightIconBoxW = 20;
+  page.drawLine({
+    start: { x: xFromLeft(splitX + rightIconBoxW), y: yFromTop(row4Top) },
+    end: { x: xFromLeft(splitX + rightIconBoxW), y: yFromTop(row4Top + row4H) },
+    thickness: 1.9,
+    color: burgundy,
+  });
+  drawPhoneIconVector(
+    page,
+    xFromLeft(splitX + rightIconBoxW / 2),
+    row4CenterY,
+    5.2 * MM_TO_PT,
+    black
+  );
+  const rightPhoneText = sanitizeWinAnsi(item.senderPhone || '-');
+  const rightPhoneW = fonts.bold.widthOfTextAtSize(rightPhoneText, 13.5);
+  page.drawText(rightPhoneText, {
+    x:
+      xFromLeft(splitX + rightIconBoxW) +
+      ((marginX + boxW - (splitX + rightIconBoxW)) * MM_TO_PT - rightPhoneW) / 2,
+    y: yFromTop(row4Top + row4H * 0.62),
+    size: 13.5,
+    font: fonts.bold,
+    color: burgundy,
+  });
+}
+
+function drawBankSlipHalfA4Slot(
   page: PDFPage,
   item: DispatchLabelItem,
   slotTopMm: number,
@@ -273,35 +576,40 @@ function drawHalfA4LabelSlot(
   const yFromTop = (localMm: number) => pageHeightPt - (slotTopMm + localMm) * MM_TO_PT;
   const xFromLeft = (mm: number) => mm * MM_TO_PT;
 
-  const plum = rgb(0.482, 0.122, 0.306); // #7B1F4E
+  const crimson = rgb(0.478, 0.078, 0.141); // #7A1424
+  const gold = rgb(0.773, 0.608, 0.22); // #C59B38
   const ink = rgb(0.059, 0.09, 0.165); // #0F172A
   const muted = rgb(0.39, 0.45, 0.54); // #64748B
   const border = rgb(0.79, 0.83, 0.88);
-  const surface = rgb(0.97, 0.98, 0.99);
+  const surface = rgb(0.992, 0.973, 0.973);
 
   const marginX = 11;
   const marginY = 9;
-  const boxW = A4_WIDTH_MM - marginX * 2; // 188mm
-  const boxH = HALF_A4_HEIGHT_MM - marginY * 2; // 130.5mm
+  const boxW = A4_WIDTH_MM - marginX * 2;
+  const boxH = HALF_A4_HEIGHT_MM - marginY * 2;
 
-  // Outer Label Frame
   page.drawRectangle({
     x: xFromLeft(marginX),
     y: yFromTop(marginY + boxH),
     width: boxW * MM_TO_PT,
     height: boxH * MM_TO_PT,
-    borderColor: ink,
-    borderWidth: 1.1,
+    borderColor: rgb(0.357, 0.063, 0.125),
+    borderWidth: 1.2,
   });
 
-  // Top Header Strip (12mm tall)
   const headerH = 12;
   page.drawRectangle({
     x: xFromLeft(marginX),
     y: yFromTop(marginY + headerH),
     width: boxW * MM_TO_PT,
     height: headerH * MM_TO_PT,
-    color: plum,
+    color: crimson,
+  });
+  page.drawLine({
+    start: { x: xFromLeft(marginX), y: yFromTop(marginY + headerH) },
+    end: { x: xFromLeft(marginX + boxW), y: yFromTop(marginY + headerH) },
+    thickness: 1.5,
+    color: gold,
   });
 
   page.drawText(sanitizeWinAnsi(options.labelHeaderTitle), {
@@ -319,10 +627,9 @@ function drawHalfA4LabelSlot(
     y: yFromTop(marginY + 7.6),
     size: 9.5,
     font: fonts.mono,
-    color: rgb(1, 1, 1),
+    color: rgb(0.99, 0.9, 0.54),
   });
 
-  // TO (Branch) & FROM (Sender) 2-column band
   const colSplitX = marginX + 112;
   const addrTop = marginY + headerH;
   const addrH = 38;
@@ -340,7 +647,6 @@ function drawHalfA4LabelSlot(
     color: border,
   });
 
-  // Left: TO / BRANCH
   page.drawText('DISPATCH TO (DESTINATION BRANCH)', {
     x: xFromLeft(marginX + 4),
     y: yFromTop(addrTop + 5.5),
@@ -367,7 +673,7 @@ function drawHalfA4LabelSlot(
     12.5,
     104 * MM_TO_PT,
     fonts.bold,
-    plum
+    crimson
   );
   drawFittedText(
     page,
@@ -392,7 +698,6 @@ function drawHalfA4LabelSlot(
     );
   }
 
-  // Right: FROM / APPLICANT
   page.drawText('FROM (APPLICANT / SENDER)', {
     x: xFromLeft(colSplitX + 4),
     y: yFromTop(addrTop + 5.5),
@@ -402,7 +707,7 @@ function drawHalfA4LabelSlot(
   });
   drawFittedText(
     page,
-    item.senderName || 'Official Remittance Desk',
+    item.senderName || 'BRANDEX LAW ASSOCIATES',
     xFromLeft(colSplitX + 4),
     yFromTop(addrTop + 12.5),
     9.5,
@@ -433,7 +738,6 @@ function drawHalfA4LabelSlot(
     );
   }
 
-  // Instrument & Amount Band
   const instTop = addrTop + addrH;
   const instH = 38;
   page.drawRectangle({
@@ -501,7 +805,7 @@ function drawHalfA4LabelSlot(
     12,
     52 * MM_TO_PT,
     fonts.mono,
-    plum
+    crimson
   );
 
   if (options.showAmountWords && item.amountWordsSummary) {
@@ -535,10 +839,7 @@ function drawHalfA4LabelSlot(
     muted
   );
 
-  // Bottom Band: Enclosures + Receiver Stamp/Sign
   const botTop = instTop + instH;
-  const botH = boxH - headerH - addrH - instH; // ~42.5mm
-
   if (options.showEnclosureChecklist) {
     page.drawText('ENCLOSURES CHECKLIST', {
       x: xFromLeft(marginX + 4),
@@ -570,7 +871,6 @@ function drawHalfA4LabelSlot(
     });
   }
 
-  // Receiver Acknowledgement box on bottom right
   const recX = marginX + 118;
   page.drawLine({
     start: { x: xFromLeft(recX), y: yFromTop(botTop) },
@@ -602,7 +902,6 @@ function drawHalfA4LabelSlot(
     muted
   );
 
-  // Suppress unused warning on pageWidthPt
   void pageWidthPt;
 }
 
@@ -621,20 +920,38 @@ export async function exportDispatchLabelsPdf(params: {
   const mono = await outPdf.embedFont(StandardFonts.CourierBold);
   const fonts = { regular, bold, mono };
 
+  let embeddedLogo: PDFImage | null = null;
+  if (options.labelStyle === 'postal-tag') {
+    try {
+      const logoUrl = BRANDEX_LOGOS[options.brandexLogo]?.src ?? BRANDEX_LOGOS['modern-horizontal'].src;
+      const logoBytes = await fetchBytes(logoUrl);
+      embeddedLogo = await outPdf.embedJpg(logoBytes);
+    } catch {
+      embeddedLogo = null;
+    }
+  }
+
   const a4W = A4_WIDTH_MM * MM_TO_PT;
   const a4H = A4_HEIGHT_MM * MM_TO_PT;
   const halfH = HALF_A4_HEIGHT_MM * MM_TO_PT;
 
+  const drawSlot = (page: PDFPage, item: DispatchLabelItem, topMm: number, pageH: number) => {
+    if (options.labelStyle === 'postal-tag') {
+      drawPostalTagHalfA4Slot(page, item, topMm, options, fonts, embeddedLogo, pageH);
+    } else {
+      drawBankSlipHalfA4Slot(page, item, topMm, options, fonts, a4W, pageH);
+    }
+  };
+
   if (options.layoutMode === 'single-half-a4') {
     for (const item of items) {
       const page = outPdf.addPage([a4W, halfH]);
-      drawHalfA4LabelSlot(page, item, 0, options, fonts, a4W, halfH);
+      drawSlot(page, item, 0, halfH);
     }
   } else {
-    // two-up-a4: 2 half-A4 labels per full A4 portrait page
     for (let i = 0; i < items.length; i += 2) {
       const page = outPdf.addPage([a4W, a4H]);
-      drawHalfA4LabelSlot(page, items[i], 0, options, fonts, a4W, a4H);
+      drawSlot(page, items[i], 0, a4H);
 
       if (options.showCutLine) {
         const cutY = a4H - HALF_A4_HEIGHT_MM * MM_TO_PT;
@@ -648,7 +965,7 @@ export async function exportDispatchLabelsPdf(params: {
       }
 
       if (i + 1 < items.length) {
-        drawHalfA4LabelSlot(page, items[i + 1], HALF_A4_HEIGHT_MM, options, fonts, a4W, a4H);
+        drawSlot(page, items[i + 1], HALF_A4_HEIGHT_MM, a4H);
       }
     }
   }
