@@ -9,9 +9,33 @@ import {
   Send,
   Trash2,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { parseNumericAmount } from '../data/defaultData';
 import { SavedArchiveBatch } from '../types';
 import { exportRecordsToCsv } from '../utils/csvParser';
 import { downloadBytesAsFile } from '../utils/pdfExporter';
+
+const CHART_PALETTE = ['#7A1424', '#9B2C3E', '#C59B38', '#5B1020', '#8C6D23', '#A34857'];
+
+function formatCompactPkr(value: number): string {
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(0)}K`;
+  return String(Math.round(value));
+}
+
+function truncateBranchLabel(name: string, maxLen = 28): string {
+  return name.length > maxLen ? `${name.slice(0, maxLen - 1)}…` : name;
+}
 
 interface RecordsArchiveWorkspaceProps {
   batches: SavedArchiveBatch[];
@@ -45,6 +69,34 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
       );
     });
   }, [batches, search, statusFilter]);
+
+  const branchSummaryData = useMemo(() => {
+    const map = new Map<string, { branch: string; totalAmount: number; formCount: number }>();
+    for (const batch of filtered) {
+      for (const rec of batch.records) {
+        const branchName = (rec.branch || '').trim() || 'Unspecified Branch';
+        const amount = parseNumericAmount(rec.amountFigure);
+        const existing = map.get(branchName);
+        if (existing) {
+          existing.totalAmount += amount;
+          existing.formCount += 1;
+        } else {
+          map.set(branchName, { branch: branchName, totalAmount: amount, formCount: 1 });
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+  }, [filtered]);
+
+  const analyticsTotals = useMemo(() => {
+    const totalAmount = branchSummaryData.reduce((sum, b) => sum + b.totalAmount, 0);
+    const totalForms = branchSummaryData.reduce((sum, b) => sum + b.formCount, 0);
+    return {
+      totalAmount,
+      totalForms,
+      branchCount: branchSummaryData.length,
+    };
+  }, [branchSummaryData]);
 
   const handleExportBatchCsv = (batch: SavedArchiveBatch) => {
     const csvStr = exportRecordsToCsv(batch.records);
@@ -128,6 +180,98 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
           ))}
         </div>
       </div>
+
+      {/* Remittance Summary Analytics Chart by Branch */}
+      {branchSummaryData.length > 0 && (
+        <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Remittance Amount by Branch
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                {analyticsTotals.branchCount}{' '}
+                {analyticsTotals.branchCount === 1 ? 'branch' : 'branches'}
+                <span aria-hidden="true" className="mx-1.5">·</span>
+                {analyticsTotals.totalForms}{' '}
+                {analyticsTotals.totalForms === 1 ? 'form' : 'forms'}
+                <span aria-hidden="true" className="mx-1.5">·</span>
+                {filtered.length}{' '}
+                {filtered.length === 1 ? 'batch' : 'batches'}
+              </p>
+            </div>
+            <div className="text-left sm:text-right">
+              <div className="text-xs text-slate-500">Total Remittance</div>
+              <div className="text-lg font-bold font-mono tabular-nums text-[#7A1424]">
+                PKR {analyticsTotals.totalAmount.toLocaleString('en-PK')}
+              </div>
+            </div>
+          </div>
+
+          <div
+            className="w-full"
+            style={{ height: `${Math.max(220, Math.min(480, branchSummaryData.length * 44 + 44))}px` }}
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={branchSummaryData}
+                layout="vertical"
+                margin={{ top: 4, right: 28, left: 8, bottom: 4 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                <XAxis
+                  type="number"
+                  tickFormatter={(val: number) => formatCompactPkr(val)}
+                  tick={{ fill: '#64748B', fontSize: 11, fontFamily: 'ui-monospace, monospace' }}
+                  axisLine={{ stroke: '#CBD5E1' }}
+                  tickLine={false}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="branch"
+                  width={185}
+                  tickFormatter={(val: string) => truncateBranchLabel(val, 26)}
+                  tick={{ fill: '#334155', fontSize: 12 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: '#FAF8F7' }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload || payload.length === 0) return null;
+                    const entry = payload[0].payload as {
+                      branch: string;
+                      totalAmount: number;
+                      formCount: number;
+                    };
+                    return (
+                      <div className="bg-white border border-slate-200 rounded-lg shadow-md px-3 py-2 text-xs space-y-0.5">
+                        <div className="font-semibold text-slate-900 max-w-[260px]">
+                          {entry.branch}
+                        </div>
+                        <div className="font-mono font-semibold text-[#7A1424] tabular-nums">
+                          PKR {entry.totalAmount.toLocaleString('en-PK')}
+                        </div>
+                        <div className="text-slate-500 tabular-nums">
+                          {entry.formCount} {entry.formCount === 1 ? 'form' : 'forms'}
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+                <Bar dataKey="totalAmount" radius={[0, 4, 4, 0]} maxBarSize={26}>
+                  {branchSummaryData.map((entry, idx) => (
+                    <Cell
+                      key={entry.branch}
+                      fill={CHART_PALETTE[idx % CHART_PALETTE.length]}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
 
       {filtered.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl py-16 px-6 text-center space-y-3">

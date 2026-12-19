@@ -7,7 +7,9 @@ import {
   Plus,
   Printer,
   Scissors,
+  Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { BRANDEX_LOGOS } from '../data/defaultData';
 import {
@@ -48,6 +50,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
   isExporting,
 }) => {
   const [pageIdx, setPageIdx] = useState(0);
+  const [recipientSearch, setRecipientSearch] = useState('');
   const zoom = 0.72;
 
   const labelItems = useMemo(
@@ -80,7 +83,23 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
       selected: true,
     };
     onChangePostalRecipients([...postalRecipients, newRec]);
+    setRecipientSearch('');
   };
+
+  const filteredRecipients = useMemo(() => {
+    const q = recipientSearch.trim().toLowerCase();
+    return postalRecipients
+      .map((rec, index) => ({ rec, index }))
+      .filter(({ rec }) => {
+        if (!q) return true;
+        return (
+          rec.name.toLowerCase().includes(q) ||
+          rec.address.toLowerCase().includes(q) ||
+          rec.city.toLowerCase().includes(q) ||
+          rec.phone.toLowerCase().includes(q)
+        );
+      });
+  }, [postalRecipients, recipientSearch]);
 
   const updatePostalRecipient = (
     id: string,
@@ -336,7 +355,9 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-semibold text-slate-500">
-                      TO Recipients ({postalRecipients.length})
+                      TO Recipients ({recipientSearch.trim()
+                        ? `${filteredRecipients.length} of ${postalRecipients.length}`
+                        : postalRecipients.length})
                     </h3>
                     <button
                       type="button"
@@ -347,8 +368,44 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                     </button>
                   </div>
 
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={recipientSearch}
+                      onChange={(e) => setRecipientSearch(e.target.value)}
+                      placeholder="Filter by name, address, city, or phone..."
+                      aria-label="Filter postal recipients"
+                      className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-7 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#7A1424]"
+                    />
+                    {recipientSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setRecipientSearch('')}
+                        aria-label="Clear recipient search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {filteredRecipients.length === 0 ? (
+                    <div className="py-6 px-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 text-center space-y-2">
+                      <p className="text-xs text-slate-600">
+                        No recipients match &ldquo;{recipientSearch.trim()}&rdquo;
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setRecipientSearch('')}
+                        className="text-xs font-medium text-[#7A1424] hover:underline cursor-pointer"
+                      >
+                        Clear search
+                      </button>
+                    </div>
+                  ) : (
                   <div className="space-y-3">
-                    {postalRecipients.map((rec, idx) => (
+                    {filteredRecipients.map(({ rec, index: idx }) => (
                       <div
                         key={rec.id}
                         className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2"
@@ -413,6 +470,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       </div>
                     ))}
                   </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2">
