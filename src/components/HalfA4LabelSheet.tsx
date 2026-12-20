@@ -1,18 +1,37 @@
 import React from 'react';
 import { Phone } from 'lucide-react';
 import { BRANDEX_LOGOS } from '../data/defaultData';
-import { LabelOptions } from '../types';
+import { CustomFontAsset, LabelOptions } from '../types';
+import { getCssFontFamily } from '../utils/fontManager';
 import { DispatchLabelItem } from '../utils/labelGrouping';
 
 interface HalfA4LabelCardProps {
   item: DispatchLabelItem;
   options: LabelOptions;
+  customFont?: CustomFontAsset | null;
 }
 
-export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options }) => {
+export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
+  item,
+  options,
+  customFont = null,
+}) => {
+  const cssFontFamily = getCssFontFamily(options.fontFamily ?? 'helvetica', customFont);
+  const scale = options.postalFontScale ?? 1;
+
   if (options.labelStyle === 'postal-tag') {
-    const logoSrc = BRANDEX_LOGOS[options.brandexLogo]?.src ?? BRANDEX_LOGOS['modern-horizontal'].src;
+    const logoSrc =
+      options.customLogoDataUrl ||
+      BRANDEX_LOGOS[options.brandexLogo]?.src ||
+      BRANDEX_LOGOS['modern-horizontal'].src;
     const isLongName = (item.recipientName || '').length > 22;
+    const baseNamePt = options.postalNameSizePt ?? 20;
+    const namePt = Number(((isLongName ? baseNamePt * 0.78 : baseNamePt) * scale).toFixed(1));
+    const addressPt = Number(((options.postalAddressSizePt ?? 12) * scale).toFixed(1));
+    const cityPt = Number(((options.postalCitySizePt ?? 18) * scale).toFixed(1));
+    const senderPt = Number(((options.postalSenderSizePt ?? 10) * scale).toFixed(1));
+    const phonePt = Number(((options.postalPhoneSizePt ?? 14.5) * scale).toFixed(1));
+    const senderPhonePt = Number((Math.max(8.5, (options.postalPhoneSizePt ?? 14.5) - 1) * scale).toFixed(1));
 
     return (
       <div
@@ -48,9 +67,8 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
           >
             <div className="col-span-7 border-r-[2pt] border-[#5B1020] px-4 flex items-center">
               <div
-                className={`font-display font-extrabold uppercase tracking-tight text-[#141B4D] leading-tight ${
-                  isLongName ? 'text-[14pt] line-clamp-2' : 'text-[20pt] truncate'
-                }`}
+                style={{ fontFamily: cssFontFamily, fontSize: `${namePt}pt` }}
+                className="font-extrabold uppercase tracking-tight text-[#141B4D] leading-tight line-clamp-2 break-words"
               >
                 {item.recipientName || 'RECIPIENT NAME'}
               </div>
@@ -58,7 +76,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
             <div className="col-span-5 p-2 flex items-center justify-center bg-white overflow-hidden">
               <img
                 src={logoSrc}
-                alt="Brandex Law Associates"
+                alt={options.customLogoName || 'Brandex Law Associates'}
                 referrerPolicy="no-referrer"
                 className="max-h-full max-w-full object-contain"
               />
@@ -68,17 +86,26 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
           {/* Row 3: Recipient Address + Red City | Sender Address */}
           <div className="grid grid-cols-12 border-b-[2pt] border-[#5B1020] flex-1 min-h-0">
             <div className="col-span-7 border-r-[2pt] border-[#5B1020] bg-[#FDF0F0] px-4 py-3 flex flex-col justify-center overflow-hidden">
-              <div className="text-[12pt] font-bold text-[#5B1020] leading-[1.32] whitespace-pre-line break-words">
+              <div
+                style={{ fontFamily: cssFontFamily, fontSize: `${addressPt}pt` }}
+                className="font-bold text-[#5B1020] leading-[1.32] whitespace-pre-line break-words"
+              >
                 {item.recipientAddress || 'Recipient Street / Office Address'}
               </div>
               {item.recipientCity && (
-                <div className="mt-1 font-display font-extrabold text-[18pt] leading-none text-[#CC1D24] tracking-tight">
+                <div
+                  style={{ fontFamily: cssFontFamily, fontSize: `${cityPt}pt` }}
+                  className="mt-1 font-extrabold leading-none text-[#CC1D24] tracking-tight"
+                >
                   {item.recipientCity}
                 </div>
               )}
             </div>
             <div className="col-span-5 bg-white px-4 py-3 flex flex-col items-center justify-center text-center overflow-hidden">
-              <div className="text-[10pt] font-bold uppercase text-[#5B1020] leading-[1.38] whitespace-pre-line break-words">
+              <div
+                style={{ fontFamily: cssFontFamily, fontSize: `${senderPt}pt` }}
+                className="font-bold uppercase text-[#5B1020] leading-[1.38] whitespace-pre-line break-words"
+              >
                 {item.senderAddress}
               </div>
               {options.showPostalRefBadge && (item.serialRefs.length > 0 || item.chequeNos.length > 0) && (
@@ -99,7 +126,10 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
                 </div>
               </div>
               <div className="col-span-9 px-3 flex items-center justify-center">
-                <span className="font-mono font-bold text-[15pt] tracking-wide text-[#5B1020]">
+                <span
+                  style={{ fontFamily: cssFontFamily, fontSize: `${phonePt}pt` }}
+                  className="font-bold tracking-wide text-[#5B1020] tabular-nums"
+                >
                   {item.recipientPhone || '-'}
                 </span>
               </div>
@@ -111,7 +141,10 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
                 </div>
               </div>
               <div className="col-span-8 px-2 flex items-center justify-center">
-                <span className="font-mono font-bold text-[13.5pt] tracking-wide text-[#5B1020]">
+                <span
+                  style={{ fontFamily: cssFontFamily, fontSize: `${senderPhonePt}pt` }}
+                  className="font-bold tracking-wide text-[#5B1020] tabular-nums"
+                >
                   {item.senderPhone || '-'}
                 </span>
               </div>
@@ -130,6 +163,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({ item, options 
         width: '210mm',
         height: '148.5mm',
         padding: '9mm 11mm',
+        fontFamily: cssFontFamily,
       }}
     >
       <div className="w-full h-full border-[1.2pt] border-[#5B1020] flex flex-col justify-between overflow-hidden">

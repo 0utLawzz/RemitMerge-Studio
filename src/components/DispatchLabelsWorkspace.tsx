@@ -1,28 +1,35 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Download,
   FileDown,
   Plus,
   Printer,
+  RotateCcw,
   Scissors,
   Search,
   Trash2,
+  Type,
+  Upload,
   X,
 } from 'lucide-react';
-import { BRANDEX_LOGOS } from '../data/defaultData';
+import { BRANDEX_LOGOS, DEFAULT_LABEL_OPTIONS } from '../data/defaultData';
 import {
   BatchDefaults,
   BrandexLogoKey,
+  CustomFontAsset,
   LabelOptions,
   PostalRecipient,
   RemittanceRecord,
 } from '../types';
 import { buildDispatchLabels } from '../utils/labelGrouping';
+import { FontControlPanel } from './FontControlPanel';
 import { HalfA4LabelCard } from './HalfA4LabelSheet';
 
 interface DispatchLabelsWorkspaceProps {
+  mode: 'postal' | 'bank-slip';
   records: RemittanceRecord[];
   defaults: BatchDefaults;
   onChangeDefaults: (defaults: BatchDefaults) => void;
@@ -30,14 +37,19 @@ interface DispatchLabelsWorkspaceProps {
   onChangeLabelOptions: (options: LabelOptions) => void;
   postalRecipients: PostalRecipient[];
   onChangePostalRecipients: (recipients: PostalRecipient[]) => void;
+  customFonts: CustomFontAsset[];
+  onUploadCustomFont: (file?: File, target?: 'form' | 'postal') => Promise<void>;
+  onDeleteCustomFont: (fontId: string) => void;
   onExportLabelsPdf: () => Promise<void>;
   onPrintLabels: () => void;
+  onBack?: () => void;
   isExporting: boolean;
 }
 
 const PX_PER_MM = 96 / 25.4;
 
 export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = ({
+  mode,
   records,
   defaults,
   onChangeDefaults,
@@ -45,21 +57,40 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
   onChangeLabelOptions,
   postalRecipients,
   onChangePostalRecipients,
+  customFonts,
+  onUploadCustomFont,
+  onDeleteCustomFont,
   onExportLabelsPdf,
   onPrintLabels,
+  onBack,
   isExporting,
 }) => {
   const [pageIdx, setPageIdx] = useState(0);
   const [recipientSearch, setRecipientSearch] = useState('');
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const zoom = 0.72;
 
+  const effectiveOptions: LabelOptions = useMemo(
+    () => ({
+      ...labelOptions,
+      labelStyle: mode === 'postal' ? 'postal-tag' : 'bank-slip',
+      postalSource: mode === 'postal' ? 'custom' : 'records',
+    }),
+    [labelOptions, mode]
+  );
+
+  const activeCustomFont =
+    effectiveOptions.fontFamily === 'custom'
+      ? customFonts.find((f) => f.id === effectiveOptions.customFontId) ?? customFonts[0] ?? null
+      : null;
+
   const labelItems = useMemo(
-    () => buildDispatchLabels(records, defaults, labelOptions, postalRecipients),
-    [records, defaults, labelOptions, postalRecipients]
+    () => buildDispatchLabels(records, defaults, effectiveOptions, postalRecipients),
+    [records, defaults, effectiveOptions, postalRecipients]
   );
 
   const pages = useMemo(() => {
-    if (labelOptions.layoutMode === 'single-half-a4') {
+    if (effectiveOptions.layoutMode === 'single-half-a4') {
       return labelItems.map((item) => [item]);
     }
     const paired = [];
@@ -67,11 +98,11 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
       paired.push(labelItems.slice(i, i + 2));
     }
     return paired;
-  }, [labelItems, labelOptions.layoutMode]);
+  }, [labelItems, effectiveOptions.layoutMode]);
 
   const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
   const currentPair = pages[safePageIdx] ?? [];
-  const pageHeightMm = labelOptions.layoutMode === 'two-up-a4' ? 297 : 148.5;
+  const pageHeightMm = effectiveOptions.layoutMode === 'two-up-a4' ? 297 : 148.5;
 
   const addPostalRecipient = () => {
     const newRec: PostalRecipient = {
@@ -101,10 +132,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
       });
   }, [postalRecipients, recipientSearch]);
 
-  const updatePostalRecipient = (
-    id: string,
-    patch: Partial<PostalRecipient>
-  ) => {
+  const updatePostalRecipient = (id: string, patch: Partial<PostalRecipient>) => {
     onChangePostalRecipients(
       postalRecipients.map((r) => (r.id === id ? { ...r, ...patch } : r))
     );
@@ -114,70 +142,89 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
     onChangePostalRecipients(postalRecipients.filter((r) => r.id !== id));
   };
 
-  return (
-    <div className="max-w-[1440px] mx-auto px-6 py-5 flex flex-col lg:flex-row gap-6 items-start">
-      {/* Left/Center Scaled Half-A4 Preview */}
-      <div className="flex-1 min-w-0 w-full space-y-3">
-        <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={safePageIdx <= 0}
-              onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
-              className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-              aria-label="Previous label page"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <div className="text-sm font-medium text-slate-900 whitespace-nowrap">
-              Sheet <span className="font-mono">{pages.length === 0 ? 0 : safePageIdx + 1}</span> of{' '}
-              <span className="font-mono">{pages.length}</span>
-              <span className="mx-2 text-slate-300">|</span>
-              <span className="text-xs text-slate-600">
-                {labelItems.length} {labelOptions.labelStyle === 'postal-tag' ? 'postal' : 'dispatch'}{' '}
-                {labelItems.length === 1 ? 'tag' : 'tags'} (Half-A4 · 210 × 148.5 mm)
-              </span>
-            </div>
-            <button
-              type="button"
-              disabled={safePageIdx >= pages.length - 1}
-              onClick={() => setPageIdx((p) => Math.min(pages.length - 1, p + 1))}
-              className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-              aria-label="Next label page"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
+  const handleUploadCustomLogo = (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      onChangeLabelOptions({
+        ...labelOptions,
+        customLogoDataUrl: String(reader.result),
+        customLogoName: file.name,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-medium">
+  const resetPostalTypography = () => {
+    onChangeLabelOptions({
+      ...labelOptions,
+      postalFontScale: DEFAULT_LABEL_OPTIONS.postalFontScale,
+      postalNameSizePt: DEFAULT_LABEL_OPTIONS.postalNameSizePt,
+      postalAddressSizePt: DEFAULT_LABEL_OPTIONS.postalAddressSizePt,
+      postalCitySizePt: DEFAULT_LABEL_OPTIONS.postalCitySizePt,
+      postalSenderSizePt: DEFAULT_LABEL_OPTIONS.postalSenderSizePt,
+      postalPhoneSizePt: DEFAULT_LABEL_OPTIONS.postalPhoneSizePt,
+    });
+  };
+
+  return (
+    <div className="max-w-[1440px] mx-auto px-6 py-5 space-y-4">
+      {/* Contextual Header distinguishing Standalone Postal Mail Tags from Bank Dispatch Slips */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-3.5">
+        <div>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#7A1424] mb-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              {mode === 'postal' ? 'Back to Welcome' : 'Back to Form Merge'}
+            </button>
+          )}
+          <h1 className="font-serif-brand text-2xl font-bold tracking-tight text-[#2B0A12]">
+            {mode === 'postal' ? 'Postal Mail Tags' : 'Bank Remittance Dispatch Slips'}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-600">
+            {mode === 'postal'
+              ? 'Standalone Half-A4 courier address tag printer (separate from remittance document generation) · 210 × 148.5 mm'
+              : 'Half-A4 remittance instrument dispatch slips linked to your selected CSV batch · 210 × 148.5 mm'}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* Left/Center Scaled Half-A4 Preview */}
+        <div className="flex-1 min-w-0 w-full space-y-3">
+          <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  onChangeLabelOptions({ ...labelOptions, labelStyle: 'postal-tag' });
-                  setPageIdx(0);
-                }}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  labelOptions.labelStyle === 'postal-tag'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
-                }`}
+                disabled={safePageIdx <= 0}
+                onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
+                className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Previous label page"
               >
-                Postal Print Tag
+                <ChevronLeft className="w-4 h-4" />
               </button>
+              <div className="text-sm font-medium text-slate-900 whitespace-nowrap">
+                Sheet <span className="font-mono">{pages.length === 0 ? 0 : safePageIdx + 1}</span> of{' '}
+                <span className="font-mono">{pages.length}</span>
+                <span className="mx-2 text-slate-300">|</span>
+                <span className="text-xs text-slate-600">
+                  {labelItems.length} {mode === 'postal' ? 'postal' : 'dispatch'}{' '}
+                  {labelItems.length === 1 ? 'tag' : 'tags'} (Half-A4)
+                </span>
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  onChangeLabelOptions({ ...labelOptions, labelStyle: 'bank-slip' });
-                  setPageIdx(0);
-                }}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  labelOptions.labelStyle === 'bank-slip'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
-                }`}
+                disabled={safePageIdx >= pages.length - 1}
+                onClick={() => setPageIdx((p) => Math.min(pages.length - 1, p + 1))}
+                className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Next label page"
               >
-                Bank Dispatch Slip
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
@@ -189,7 +236,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                   setPageIdx(0);
                 }}
                 className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  labelOptions.layoutMode === 'two-up-a4'
+                  effectiveOptions.layoutMode === 'two-up-a4'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600'
                 }`}
@@ -203,7 +250,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                   setPageIdx(0);
                 }}
                 className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  labelOptions.layoutMode === 'single-half-a4'
+                  effectiveOptions.layoutMode === 'single-half-a4'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600'
                 }`}
@@ -212,146 +259,347 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
               </button>
             </div>
           </div>
-        </div>
 
-        <div className="bg-slate-200/70 border border-slate-300 rounded-xl p-6 overflow-auto max-h-[calc(100vh-195px)] flex justify-center">
-          {labelItems.length === 0 ? (
-            <div className="py-20 text-center space-y-2">
-              <p className="text-sm font-medium text-slate-800">No active tags to preview</p>
-              <p className="text-xs text-slate-500">
-                {labelOptions.labelStyle === 'postal-tag' && labelOptions.postalSource === 'custom'
-                  ? 'Select or add a postal recipient on the right panel.'
-                  : 'Select one or more rows in Data & Import to generate Half-A4 labels.'}
-              </p>
-            </div>
-          ) : (
-            <div
-              className="shadow-md border border-slate-300 bg-white shrink-0"
-              style={{
-                width: `${210 * PX_PER_MM * zoom}px`,
-                height: `${pageHeightMm * PX_PER_MM * zoom}px`,
-              }}
-            >
+          <div className="bg-slate-200/70 border border-slate-300 rounded-xl p-6 overflow-auto max-h-[calc(100vh-245px)] flex justify-center">
+            {labelItems.length === 0 ? (
+              <div className="py-20 text-center space-y-2">
+                <p className="text-sm font-medium text-slate-800">No active tags to preview</p>
+                <p className="text-xs text-slate-500">
+                  {mode === 'postal' && effectiveOptions.postalSource === 'custom'
+                    ? 'Select or add a postal recipient in the right panel.'
+                    : 'Select one or more rows in Data & Import to generate Half-A4 slips.'}
+                </p>
+              </div>
+            ) : (
               <div
+                className="shadow-md border border-slate-300 bg-white shrink-0"
                 style={{
-                  transform: `scale(${zoom})`,
-                  transformOrigin: 'top left',
-                  width: '210mm',
-                  height: `${pageHeightMm}mm`,
+                  width: `${210 * PX_PER_MM * zoom}px`,
+                  height: `${pageHeightMm * PX_PER_MM * zoom}px`,
                 }}
-                className="relative bg-white"
               >
-                {currentPair[0] && <HalfA4LabelCard item={currentPair[0]} options={labelOptions} />}
+                <div
+                  style={{
+                    transform: `scale(${zoom})`,
+                    transformOrigin: 'top left',
+                    width: '210mm',
+                    height: `${pageHeightMm}mm`,
+                  }}
+                  className="relative bg-white"
+                >
+                  {currentPair[0] && (
+                    <HalfA4LabelCard
+                      item={currentPair[0]}
+                      options={effectiveOptions}
+                      customFont={activeCustomFont}
+                    />
+                  )}
 
-                {labelOptions.layoutMode === 'two-up-a4' && labelOptions.showCutLine && (
-                  <div
-                    className="absolute left-0 right-0 flex items-center px-3 pointer-events-none"
-                    style={{ top: '148.5mm', transform: 'translateY(-50%)' }}
-                  >
-                    <Scissors className="w-3.5 h-3.5 text-slate-400 mr-1.5" />
-                    <div className="flex-1 border-t border-dashed border-slate-400" />
+                  {effectiveOptions.layoutMode === 'two-up-a4' && effectiveOptions.showCutLine && (
+                    <div
+                      className="absolute left-0 right-0 flex items-center px-3 pointer-events-none"
+                      style={{ top: '148.5mm', transform: 'translateY(-50%)' }}
+                    >
+                      <Scissors className="w-3.5 h-3.5 text-slate-400 mr-1.5" />
+                      <div className="flex-1 border-t border-dashed border-slate-400" />
+                    </div>
+                  )}
+
+                  {effectiveOptions.layoutMode === 'two-up-a4' && currentPair[1] && (
+                    <HalfA4LabelCard
+                      item={currentPair[1]}
+                      options={effectiveOptions}
+                      customFont={activeCustomFont}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Rail Configuration */}
+        <aside className="w-full lg:w-[410px] shrink-0 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+            <h2 className="text-sm font-semibold text-slate-900">
+              {mode === 'postal' ? 'Postal Tag Settings' : 'Bank Dispatch Slip Settings'}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              210 × 148.5 mm Half-A4 · Brandex Law Associates
+            </p>
+          </div>
+
+          <div className="p-5 space-y-5 max-h-[calc(100vh-310px)] overflow-y-auto">
+            {mode === 'postal' ? (
+              <>
+                {/* Logo Selection + Custom Logo Upload */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-500">
+                      FROM Logo (Preset or Custom)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => logoInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A1424] hover:underline cursor-pointer"
+                    >
+                      <Upload className="w-3 h-3" /> Upload Logo
+                    </button>
                   </div>
-                )}
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleUploadCustomLogo(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
 
-                {labelOptions.layoutMode === 'two-up-a4' && currentPair[1] && (
-                  <HalfA4LabelCard item={currentPair[1]} options={labelOptions} />
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Right Rail Label Configuration */}
-      <aside className="w-full lg:w-[400px] shrink-0 bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
-          <h2 className="text-sm font-semibold text-slate-900">
-            {labelOptions.labelStyle === 'postal-tag'
-              ? 'Postal Print Tag Settings'
-              : 'Bank Dispatch Slip Settings'}
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            210 × 148.5 mm Half-A4 · Brandex Law Associates
-          </p>
-        </div>
-
-        <div className="p-5 space-y-5 max-h-[calc(100vh-260px)] overflow-y-auto">
-          {labelOptions.labelStyle === 'postal-tag' ? (
-            <>
-              {/* Brandex Logo Selector */}
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-500 block">
-                  FROM Brandex Logo Variant
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  {(Object.keys(BRANDEX_LOGOS) as BrandexLogoKey[]).map((key) => {
-                    const active = labelOptions.brandexLogo === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => onChangeLabelOptions({ ...labelOptions, brandexLogo: key })}
-                        className={`p-2 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-2 ${
-                          active
-                            ? 'border-[#7A1424] bg-[#7A1424]/5 ring-1 ring-[#7A1424]'
-                            : 'border-slate-200 hover:border-slate-300 bg-white'
-                        }`}
-                      >
+                  {labelOptions.customLogoDataUrl && (
+                    <div className="p-2 rounded-lg border border-[#7A1424] bg-[#7A1424]/5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         <img
-                          src={BRANDEX_LOGOS[key].src}
-                          alt={BRANDEX_LOGOS[key].label}
+                          src={labelOptions.customLogoDataUrl}
+                          alt="Custom Logo"
                           referrerPolicy="no-referrer"
-                          className="w-9 h-9 object-contain shrink-0 rounded"
+                          className="w-10 h-10 object-contain rounded bg-white p-0.5 border border-slate-200 shrink-0"
                         />
-                        <span className="text-[11px] font-medium text-slate-800 leading-tight line-clamp-2">
-                          {BRANDEX_LOGOS[key].label.replace('Brandex ', '')}
-                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-900 truncate">
+                            {labelOptions.customLogoName || 'Custom Logo'}
+                          </div>
+                          <div className="text-[11px] text-[#7A1424]">Active custom logo</div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            customLogoDataUrl: null,
+                            customLogoName: null,
+                          })
+                        }
+                        className="p-1 text-slate-500 hover:text-red-600 cursor-pointer shrink-0"
+                        title="Remove custom logo"
+                      >
+                        <X className="w-4 h-4" />
                       </button>
-                    );
-                  })}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {(Object.keys(BRANDEX_LOGOS) as BrandexLogoKey[]).map((key) => {
+                      const active = !labelOptions.customLogoDataUrl && labelOptions.brandexLogo === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() =>
+                            onChangeLabelOptions({
+                              ...labelOptions,
+                              brandexLogo: key,
+                              customLogoDataUrl: null,
+                              customLogoName: null,
+                            })
+                          }
+                          className={`p-2 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-2 ${
+                            active
+                              ? 'border-[#7A1424] bg-[#7A1424]/5 ring-1 ring-[#7A1424]'
+                              : 'border-slate-200 hover:border-slate-300 bg-white'
+                          }`}
+                        >
+                          <img
+                            src={BRANDEX_LOGOS[key].src}
+                            alt={BRANDEX_LOGOS[key].label}
+                            referrerPolicy="no-referrer"
+                            className="w-9 h-9 object-contain shrink-0 rounded"
+                          />
+                          <span className="text-[11px] font-medium text-slate-800 leading-tight line-clamp-2">
+                            {BRANDEX_LOGOS[key].label.replace('Brandex ', '')}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <hr className="border-slate-200" />
+                <hr className="border-slate-200" />
 
-              {/* Data Source for Postal Tags */}
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-500 block">
-                  Recipient Source (TO)
-                </span>
-                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeLabelOptions({ ...labelOptions, postalSource: 'custom' });
-                      setPageIdx(0);
-                    }}
-                    className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                      labelOptions.postalSource === 'custom'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    Custom Postal Tags
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeLabelOptions({ ...labelOptions, postalSource: 'records' });
-                      setPageIdx(0);
-                    }}
-                    className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                      labelOptions.postalSource === 'records'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    From CSV Batch
-                  </button>
+                {/* Typography & Font Resize Controls */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-slate-500 inline-flex items-center gap-1.5">
+                      <Type className="w-3.5 h-3.5" />
+                      Font &amp; Resize Options
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={resetPostalTypography}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-[#7A1424] cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset Sizes
+                    </button>
+                  </div>
+
+                  <FontControlPanel
+                    label="Tag Font Family"
+                    fontFamily={labelOptions.fontFamily ?? 'helvetica'}
+                    customFontId={labelOptions.customFontId ?? null}
+                    customFonts={customFonts}
+                    onChangeFont={(family, fontId) =>
+                      onChangeLabelOptions({
+                        ...labelOptions,
+                        fontFamily: family,
+                        customFontId: fontId,
+                      })
+                    }
+                    onUploadCustomFont={(file) => onUploadCustomFont(file, 'postal')}
+                    onDeleteCustomFont={onDeleteCustomFont}
+                  />
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700">Overall Tag Font Scale</span>
+                      <span className="font-mono text-slate-600 tabular-nums">
+                        {Math.round((labelOptions.postalFontScale ?? 1) * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.65}
+                      max={1.5}
+                      step={0.05}
+                      value={labelOptions.postalFontScale ?? 1}
+                      onChange={(e) =>
+                        onChangeLabelOptions({
+                          ...labelOptions,
+                          postalFontScale: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-[#7A1424] cursor-pointer"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 pt-1">
+                    <label className="block space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-600">Name Size</span>
+                        <span className="font-mono text-slate-700 tabular-nums">
+                          {labelOptions.postalNameSizePt ?? 20}pt
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={12}
+                        max={30}
+                        step={0.5}
+                        value={labelOptions.postalNameSizePt ?? 20}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            postalNameSizePt: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[#141B4D] cursor-pointer"
+                      />
+                    </label>
+                    <label className="block space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-600">City Size</span>
+                        <span className="font-mono text-slate-700 tabular-nums">
+                          {labelOptions.postalCitySizePt ?? 18}pt
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={12}
+                        max={28}
+                        step={0.5}
+                        value={labelOptions.postalCitySizePt ?? 18}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            postalCitySizePt: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[#CC1D24] cursor-pointer"
+                      />
+                    </label>
+                    <label className="block space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-600">TO Address</span>
+                        <span className="font-mono text-slate-700 tabular-nums">
+                          {labelOptions.postalAddressSizePt ?? 12}pt
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={8}
+                        max={20}
+                        step={0.5}
+                        value={labelOptions.postalAddressSizePt ?? 12}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            postalAddressSizePt: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[#7A1424] cursor-pointer"
+                      />
+                    </label>
+                    <label className="block space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-600">FROM Address</span>
+                        <span className="font-mono text-slate-700 tabular-nums">
+                          {labelOptions.postalSenderSizePt ?? 10}pt
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={7}
+                        max={16}
+                        step={0.5}
+                        value={labelOptions.postalSenderSizePt ?? 10}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            postalSenderSizePt: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[#7A1424] cursor-pointer"
+                      />
+                    </label>
+                    <label className="block space-y-0.5 col-span-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-600">Phone Numbers</span>
+                        <span className="font-mono text-slate-700 tabular-nums">
+                          {labelOptions.postalPhoneSizePt ?? 14.5}pt
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={10}
+                        max={22}
+                        step={0.5}
+                        value={labelOptions.postalPhoneSizePt ?? 14.5}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            postalPhoneSizePt: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[#7A1424] cursor-pointer"
+                      />
+                    </label>
+                  </div>
                 </div>
-              </div>
 
-              {labelOptions.postalSource === 'custom' ? (
+                <hr className="border-slate-200" />
+
+                {/* Recipient Source */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-semibold text-slate-500">
@@ -404,202 +652,94 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       </button>
                     </div>
                   ) : (
-                  <div className="space-y-3">
-                    {filteredRecipients.map(({ rec, index: idx }) => (
-                      <div
-                        key={rec.id}
-                        className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2"
-                      >
-                        <div className="flex items-center justify-between">
-                          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={rec.selected}
-                              onChange={(e) =>
-                                updatePostalRecipient(rec.id, { selected: e.target.checked })
-                              }
-                              className="accent-[#7A1424]"
-                            />
-                            Tag #{idx + 1}
-                          </label>
-                          {postalRecipients.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removePostalRecipient(rec.id)}
-                              className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
-                              title="Remove postal tag"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                        <input
-                          type="text"
-                          value={rec.name}
-                          onChange={(e) => updatePostalRecipient(rec.id, { name: e.target.value })}
-                          placeholder="Recipient Name (e.g. ATA UR REHMAN)"
-                          className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-[#7A1424]"
-                        />
-                        <textarea
-                          rows={2}
-                          value={rec.address}
-                          onChange={(e) =>
-                            updatePostalRecipient(rec.id, { address: e.target.value })
-                          }
-                          placeholder="Street / Office Address"
-                          className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
-                        />
-                        <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-3">
+                      {filteredRecipients.map(({ rec, index: idx }) => (
+                        <div
+                          key={rec.id}
+                          className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={rec.selected}
+                                onChange={(e) =>
+                                  updatePostalRecipient(rec.id, { selected: e.target.checked })
+                                }
+                                className="accent-[#7A1424]"
+                              />
+                              Tag #{idx + 1}
+                            </label>
+                            {postalRecipients.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => removePostalRecipient(rec.id)}
+                                className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                                title="Remove postal tag"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                           <input
                             type="text"
-                            value={rec.city}
-                            onChange={(e) => updatePostalRecipient(rec.id, { city: e.target.value })}
-                            placeholder="City (e.g. Gujranwala)"
-                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 focus:outline-none focus:border-[#7A1424]"
+                            value={rec.name}
+                            onChange={(e) => updatePostalRecipient(rec.id, { name: e.target.value })}
+                            placeholder="Recipient Name (e.g. ATA UR REHMAN)"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-[#7A1424]"
                           />
-                          <input
-                            type="text"
-                            value={rec.phone}
+                          <textarea
+                            rows={2}
+                            value={rec.address}
                             onChange={(e) =>
-                              updatePostalRecipient(rec.id, { phone: e.target.value })
+                              updatePostalRecipient(rec.id, { address: e.target.value })
                             }
-                            placeholder="Phone (03xx-xxxxxxx)"
-                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#7A1424]"
+                            placeholder="Street / Office Address"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
                           />
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={rec.city}
+                              onChange={(e) =>
+                                updatePostalRecipient(rec.id, { city: e.target.value })
+                              }
+                              placeholder="City (e.g. Gujranwala)"
+                              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 focus:outline-none focus:border-[#7A1424]"
+                            />
+                            <input
+                              type="text"
+                              value={rec.phone}
+                              onChange={(e) =>
+                                updatePostalRecipient(rec.id, { phone: e.target.value })
+                              }
+                              placeholder="Phone (03xx-xxxxxxx)"
+                              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#7A1424]"
+                            />
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
                   )}
                 </div>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-xs text-slate-600">
-                    Populates <span className="font-semibold">TO</span> from Beneficiary Details (or Branch) of each selected CSV record.
-                  </p>
-                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={labelOptions.showPostalRefBadge}
+
+                <hr className="border-slate-200" />
+
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-semibold text-slate-500">
+                    FROM Sender Details (Permanent)
+                  </h3>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-slate-700">Sender Address</span>
+                    <textarea
+                      rows={2}
+                      value={defaults.senderAddress}
                       onChange={(e) =>
-                        onChangeLabelOptions({
-                          ...labelOptions,
-                          showPostalRefBadge: e.target.checked,
-                        })
+                        onChangeDefaults({ ...defaults, senderAddress: e.target.value })
                       }
-                      className="accent-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
                     />
-                    Show S# &amp; Cheque Ref below sender address
                   </label>
-                </div>
-              )}
-
-              <hr className="border-slate-200" />
-
-              <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-slate-500">
-                  FROM Sender Details (Permanent)
-                </h3>
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-700">Sender Address</span>
-                  <textarea
-                    rows={2}
-                    value={defaults.senderAddress}
-                    onChange={(e) =>
-                      onChangeDefaults({ ...defaults, senderAddress: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-700">Sender Phone</span>
-                  <input
-                    type="text"
-                    value={defaults.senderPhone}
-                    onChange={(e) =>
-                      onChangeDefaults({ ...defaults, senderPhone: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
-                  />
-                </label>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-500 block">Grouping Mode</span>
-                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeLabelOptions({ ...labelOptions, groupingMode: 'per-record' });
-                      setPageIdx(0);
-                    }}
-                    className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                      labelOptions.groupingMode === 'per-record'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    Per Row (S#)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeLabelOptions({ ...labelOptions, groupingMode: 'by-cheque' });
-                      setPageIdx(0);
-                    }}
-                    className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                      labelOptions.groupingMode === 'by-cheque'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    Group by Cheque
-                  </button>
-                </div>
-              </div>
-
-              <hr className="border-slate-200" />
-
-              <div className="space-y-3">
-                <h3 className="text-xs font-semibold text-slate-500">Sender &amp; Recipient Details</h3>
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-700">Label Header Title</span>
-                  <input
-                    type="text"
-                    value={labelOptions.labelHeaderTitle}
-                    onChange={(e) =>
-                      onChangeLabelOptions({ ...labelOptions, labelHeaderTitle: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-700">
-                    Sender Name / Office (uses Account Title if set)
-                  </span>
-                  <input
-                    type="text"
-                    value={defaults.senderOfficeName}
-                    onChange={(e) =>
-                      onChangeDefaults({ ...defaults, senderOfficeName: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-700">Sender Address</span>
-                  <input
-                    type="text"
-                    value={defaults.senderAddress}
-                    onChange={(e) =>
-                      onChangeDefaults({ ...defaults, senderAddress: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
-                  />
-                </label>
-                <div className="grid grid-cols-2 gap-2.5">
                   <label className="block space-y-1">
                     <span className="text-xs font-medium text-slate-700">Sender Phone</span>
                     <input
@@ -611,98 +751,211 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
                     />
                   </label>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-slate-500 block">Grouping Mode</span>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeLabelOptions({ ...labelOptions, groupingMode: 'per-record' });
+                        setPageIdx(0);
+                      }}
+                      className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                        labelOptions.groupingMode === 'per-record'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      Per Row (S#)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeLabelOptions({ ...labelOptions, groupingMode: 'by-cheque' });
+                        setPageIdx(0);
+                      }}
+                      className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                        labelOptions.groupingMode === 'by-cheque'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      Group by Cheque
+                    </button>
+                  </div>
+                </div>
+
+                <hr className="border-slate-200" />
+
+                <FontControlPanel
+                  label="Slip Font Family"
+                  fontFamily={labelOptions.fontFamily ?? 'helvetica'}
+                  customFontId={labelOptions.customFontId ?? null}
+                  customFonts={customFonts}
+                  onChangeFont={(family, fontId) =>
+                    onChangeLabelOptions({
+                      ...labelOptions,
+                      fontFamily: family,
+                      customFontId: fontId,
+                    })
+                  }
+                  onUploadCustomFont={(file) => onUploadCustomFont(file, 'postal')}
+                  onDeleteCustomFont={onDeleteCustomFont}
+                />
+
+                <hr className="border-slate-200" />
+
+                <div className="space-y-3">
+                  <h3 className="text-xs font-semibold text-slate-500">Sender &amp; Recipient Details</h3>
                   <label className="block space-y-1">
-                    <span className="text-xs font-medium text-slate-700">Branch Attention</span>
+                    <span className="text-xs font-medium text-slate-700">Label Header Title</span>
                     <input
                       type="text"
-                      value={defaults.dispatchAttention}
+                      value={labelOptions.labelHeaderTitle}
                       onChange={(e) =>
-                        onChangeDefaults({ ...defaults, dispatchAttention: e.target.value })
+                        onChangeLabelOptions({ ...labelOptions, labelHeaderTitle: e.target.value })
                       }
                       className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
                     />
                   </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-slate-700">
+                      Sender Name / Office
+                    </span>
+                    <input
+                      type="text"
+                      value={defaults.senderOfficeName}
+                      onChange={(e) =>
+                        onChangeDefaults({ ...defaults, senderOfficeName: e.target.value })
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-slate-700">Sender Address</span>
+                    <input
+                      type="text"
+                      value={defaults.senderAddress}
+                      onChange={(e) =>
+                        onChangeDefaults({ ...defaults, senderAddress: e.target.value })
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-slate-700">Sender Phone</span>
+                      <input
+                        type="text"
+                        value={defaults.senderPhone}
+                        onChange={(e) =>
+                          onChangeDefaults({ ...defaults, senderPhone: e.target.value })
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-slate-700">Branch Attention</span>
+                      <input
+                        type="text"
+                        value={defaults.dispatchAttention}
+                        onChange={(e) =>
+                          onChangeDefaults({ ...defaults, dispatchAttention: e.target.value })
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                      />
+                    </label>
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
-
-          <hr className="border-slate-200" />
-
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-slate-500">Print Sheet Options</h3>
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={labelOptions.showCutLine}
-                onChange={(e) =>
-                  onChangeLabelOptions({ ...labelOptions, showCutLine: e.target.checked })
-                }
-                className="accent-[#7A1424]"
-              />
-              Show center cut line (for 2-up A4 sheets)
-            </label>
-            {labelOptions.labelStyle === 'bank-slip' && (
-              <>
-                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={labelOptions.showAmountWords}
-                    onChange={(e) =>
-                      onChangeLabelOptions({ ...labelOptions, showAmountWords: e.target.checked })
-                    }
-                    className="accent-[#7A1424]"
-                  />
-                  Include Amount in Words
-                </label>
-                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={labelOptions.showEnclosureChecklist}
-                    onChange={(e) =>
-                      onChangeLabelOptions({
-                        ...labelOptions,
-                        showEnclosureChecklist: e.target.checked,
-                      })
-                    }
-                    className="accent-[#7A1424]"
-                  />
-                  Include Enclosures Checklist
-                </label>
               </>
             )}
-          </div>
-        </div>
 
-        <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-2">
-          <div className="text-xs text-slate-600 flex items-center justify-between">
-            <span>Output pages:</span>
-            <span className="font-mono font-semibold text-slate-900">
-              {pages.length} {labelOptions.layoutMode === 'two-up-a4' ? 'A4 sheets' : 'Half-A4 pages'}
-            </span>
+            <hr className="border-slate-200" />
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-slate-500">Print Sheet Options</h3>
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={labelOptions.showCutLine}
+                  onChange={(e) =>
+                    onChangeLabelOptions({ ...labelOptions, showCutLine: e.target.checked })
+                  }
+                  className="accent-[#7A1424]"
+                />
+                Show center cut line (for 2-up A4 sheets)
+              </label>
+              {mode === 'bank-slip' && (
+                <>
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={labelOptions.showAmountWords}
+                      onChange={(e) =>
+                        onChangeLabelOptions({ ...labelOptions, showAmountWords: e.target.checked })
+                      }
+                      className="accent-[#7A1424]"
+                    />
+                    Include Amount in Words
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={labelOptions.showEnclosureChecklist}
+                      onChange={(e) =>
+                        onChangeLabelOptions({
+                          ...labelOptions,
+                          showEnclosureChecklist: e.target.checked,
+                        })
+                      }
+                      className="accent-[#7A1424]"
+                    />
+                    Include Enclosures Checklist
+                  </label>
+                </>
+              )}
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={labelItems.length === 0 || isExporting}
-              onClick={onExportLabelsPdf}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {isExporting ? <Download className="w-4 h-4 animate-bounce" /> : <FileDown className="w-4 h-4" />}
-              {isExporting ? 'Generating...' : 'Export Labels PDF'}
-            </button>
-            <button
-              type="button"
-              disabled={labelItems.length === 0}
-              onClick={onPrintLabels}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Printer className="w-4 h-4" />
-              Print Labels
-            </button>
+
+          <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-2">
+            <div className="text-xs text-slate-600 flex items-center justify-between">
+              <span>Output pages:</span>
+              <span className="font-mono font-semibold text-slate-900">
+                {pages.length}{' '}
+                {effectiveOptions.layoutMode === 'two-up-a4' ? 'A4 sheets' : 'Half-A4 pages'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={labelItems.length === 0 || isExporting}
+                onClick={onExportLabelsPdf}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {isExporting ? (
+                  <Download className="w-4 h-4 animate-bounce" />
+                ) : (
+                  <FileDown className="w-4 h-4" />
+                )}
+                {isExporting ? 'Generating...' : mode === 'postal' ? 'Export Tags PDF' : 'Export Slips PDF'}
+              </button>
+              <button
+                type="button"
+                disabled={labelItems.length === 0}
+                onClick={onPrintLabels}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Printer className="w-4 h-4" />
+                {mode === 'postal' ? 'Print Tags' : 'Print Slips'}
+              </button>
+            </div>
           </div>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </div>
   );
 };

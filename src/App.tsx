@@ -6,6 +6,7 @@ import { FormMergeWorkspace } from './components/FormMergeWorkspace';
 import { HalfA4LabelCard } from './components/HalfA4LabelSheet';
 import { MergedFormSheet } from './components/MergedFormSheet';
 import { RecordsArchiveWorkspace } from './components/RecordsArchiveWorkspace';
+import { WelcomeScreen } from './components/WelcomeScreen';
 import {
   BRANDEX_LOGOS,
   DEFAULT_BACK_IMAGE,
@@ -21,6 +22,7 @@ import {
 import {
   BatchDefaults,
   CustomBackgroundConfig,
+  CustomFontAsset,
   FieldPlacement,
   LabelOptions,
   PostalRecipient,
@@ -29,6 +31,7 @@ import {
   SavedArchiveBatch,
   WorkspaceTab,
 } from './types';
+import { fileToCustomFontAsset, registerBrowserFont } from './utils/fontManager';
 import { buildDispatchLabels } from './utils/labelGrouping';
 import {
   downloadBytesAsFile,
@@ -44,6 +47,7 @@ const STORAGE_KEYS = {
   labelOptions: 'remitmerge_label_options_v1',
   postalRecipients: 'remitmerge_postal_recipients_v1',
   archives: 'remitmerge_archives_v1',
+  customFonts: 'remitmerge_custom_fonts_v1',
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -57,7 +61,7 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('merge');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('welcome');
 
   const [records, setRecords] = useState<RemittanceRecord[]>(() =>
     loadJson(STORAGE_KEYS.records, createInitialSampleRecords())
@@ -91,6 +95,9 @@ export default function App() {
       ...DEFAULT_PRINT_OPTIONS,
       ...saved,
       dateFormatDDMMMYYYY: saved.dateFormatDDMMMYYYY ?? true,
+      fontFamily: saved.fontFamily ?? 'helvetica',
+      fontScale: saved.fontScale ?? 1,
+      customFontId: saved.customFontId ?? null,
     };
   });
   const [labelOptions, setLabelOptions] = useState<LabelOptions>(() => {
@@ -98,10 +105,23 @@ export default function App() {
     return {
       ...DEFAULT_LABEL_OPTIONS,
       ...saved,
+      customLogoDataUrl: saved.customLogoDataUrl ?? null,
+      customLogoName: saved.customLogoName ?? null,
+      fontFamily: saved.fontFamily ?? 'helvetica',
+      customFontId: saved.customFontId ?? null,
+      postalFontScale: saved.postalFontScale ?? 1,
+      postalNameSizePt: saved.postalNameSizePt ?? DEFAULT_LABEL_OPTIONS.postalNameSizePt,
+      postalAddressSizePt: saved.postalAddressSizePt ?? DEFAULT_LABEL_OPTIONS.postalAddressSizePt,
+      postalCitySizePt: saved.postalCitySizePt ?? DEFAULT_LABEL_OPTIONS.postalCitySizePt,
+      postalSenderSizePt: saved.postalSenderSizePt ?? DEFAULT_LABEL_OPTIONS.postalSenderSizePt,
+      postalPhoneSizePt: saved.postalPhoneSizePt ?? DEFAULT_LABEL_OPTIONS.postalPhoneSizePt,
     };
   });
   const [postalRecipients, setPostalRecipients] = useState<PostalRecipient[]>(() =>
     loadJson(STORAGE_KEYS.postalRecipients, DEFAULT_POSTAL_RECIPIENTS)
+  );
+  const [customFonts, setCustomFonts] = useState<CustomFontAsset[]>(() =>
+    loadJson(STORAGE_KEYS.customFonts, [])
   );
   const [archives, setArchives] = useState<SavedArchiveBatch[]>(() =>
     loadJson(STORAGE_KEYS.archives, [])
@@ -120,35 +140,153 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Re-register any persisted custom fonts in browser FontFace registry
+  useEffect(() => {
+    customFonts.forEach((font) => {
+      void registerBrowserFont(font);
+    });
+  }, [customFonts]);
+
   // Persist workspace state privately in localStorage
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(records));
+    try {
+      localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(records));
+    } catch {
+      /* ignore quota errors */
+    }
   }, [records]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.defaults, JSON.stringify(defaults));
+    try {
+      localStorage.setItem(STORAGE_KEYS.defaults, JSON.stringify(defaults));
+    } catch {
+      /* ignore quota errors */
+    }
   }, [defaults]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.placements, JSON.stringify(placements));
+    try {
+      localStorage.setItem(STORAGE_KEYS.placements, JSON.stringify(placements));
+    } catch {
+      /* ignore quota errors */
+    }
   }, [placements]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.printOptions, JSON.stringify(printOptions));
+    try {
+      localStorage.setItem(STORAGE_KEYS.printOptions, JSON.stringify(printOptions));
+    } catch {
+      /* ignore quota errors */
+    }
   }, [printOptions]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.labelOptions, JSON.stringify(labelOptions));
+    try {
+      localStorage.setItem(STORAGE_KEYS.labelOptions, JSON.stringify(labelOptions));
+    } catch {
+      /* ignore quota errors */
+    }
   }, [labelOptions]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.postalRecipients, JSON.stringify(postalRecipients));
+    try {
+      localStorage.setItem(STORAGE_KEYS.postalRecipients, JSON.stringify(postalRecipients));
+    } catch {
+      /* ignore quota errors */
+    }
   }, [postalRecipients]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.archives, JSON.stringify(archives));
+    try {
+      localStorage.setItem(STORAGE_KEYS.archives, JSON.stringify(archives));
+    } catch {
+      /* ignore quota errors */
+    }
   }, [archives]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.customFonts, JSON.stringify(customFonts));
+    } catch {
+      showToast('Custom font is active for this session (too large to save permanently).');
+    }
+  }, [customFonts]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage((cur) => (cur === msg ? null : cur)), 3500);
+    setTimeout(() => setToastMessage((cur) => (cur === msg ? null : cur)), 3600);
   };
 
   const selectedRecords = useMemo(() => records.filter((r) => r.selected), [records]);
+  const activePostalCount = useMemo(
+    () => postalRecipients.filter((r) => r.selected).length,
+    [postalRecipients]
+  );
+
+  const activeFormCustomFont = useMemo(
+    () =>
+      printOptions.fontFamily === 'custom'
+        ? customFonts.find((f) => f.id === printOptions.customFontId) ?? customFonts[0] ?? null
+        : null,
+    [printOptions.fontFamily, printOptions.customFontId, customFonts]
+  );
+
+  const activeLabelCustomFont = useMemo(
+    () =>
+      labelOptions.fontFamily === 'custom'
+        ? customFonts.find((f) => f.id === labelOptions.customFontId) ?? customFonts[0] ?? null
+        : null,
+    [labelOptions.fontFamily, labelOptions.customFontId, customFonts]
+  );
+
+  const handleUploadCustomFont = async (file?: File, target?: 'form' | 'postal') => {
+    if (!file) return;
+    try {
+      const asset = await fileToCustomFontAsset(file);
+      setCustomFonts((prev) => [...prev, asset]);
+      if (target === 'form') {
+        setPrintOptions((prev) => ({ ...prev, fontFamily: 'custom', customFontId: asset.id }));
+      } else if (target === 'postal') {
+        setLabelOptions((prev) => ({ ...prev, fontFamily: 'custom', customFontId: asset.id }));
+      }
+      const note =
+        asset.format === 'woff' || asset.format === 'woff2'
+          ? ' (preview/print ready; use .ttf/.otf for PDF embedding)'
+          : '';
+      showToast(`Uploaded font "${asset.name}"${note}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Font upload failed');
+    }
+  };
+
+  const handleDeleteCustomFont = (fontId: string) => {
+    setCustomFonts((prev) => prev.filter((f) => f.id !== fontId));
+    setPrintOptions((prev) =>
+      prev.customFontId === fontId ? { ...prev, fontFamily: 'helvetica', customFontId: null } : prev
+    );
+    setLabelOptions((prev) =>
+      prev.customFontId === fontId ? { ...prev, fontFamily: 'helvetica', customFontId: null } : prev
+    );
+    showToast('Removed custom font from library');
+  };
+
+  const effectiveLabelOptions: LabelOptions = useMemo(
+    () => ({
+      ...labelOptions,
+      labelStyle: activeTab === 'slips' ? 'bank-slip' : 'postal-tag',
+      postalSource: activeTab === 'slips' ? 'records' : 'custom',
+    }),
+    [labelOptions, activeTab]
+  );
+
+  const labelItems = useMemo(
+    () => buildDispatchLabels(records, defaults, effectiveLabelOptions, postalRecipients),
+    [records, defaults, effectiveLabelOptions, postalRecipients]
+  );
+
+  const labelPages = useMemo(() => {
+    if (effectiveLabelOptions.layoutMode === 'single-half-a4') {
+      return labelItems.map((i) => [i]);
+    }
+    const pairs = [];
+    for (let i = 0; i < labelItems.length; i += 2) {
+      pairs.push(labelItems.slice(i, i + 2));
+    }
+    return pairs;
+  }, [labelItems, effectiveLabelOptions.layoutMode]);
 
   const saveBatchToArchive = (status: SavedArchiveBatch['status']) => {
     const active = selectedRecords.length > 0 ? selectedRecords : records;
@@ -182,6 +320,7 @@ export default function App() {
         placements,
         printOptions,
         customBg,
+        customFont: activeFormCustomFont,
       });
       const filename = `Remittance_Forms_Batch_${new Date().toISOString().slice(0, 10)}.pdf`;
       downloadBytesAsFile(pdfBytes, filename);
@@ -194,22 +333,32 @@ export default function App() {
     }
   };
 
-  const handleExportLabelsPdf = async () => {
+  const handleExportLabelsPdf = async (modeOverride?: 'postal' | 'bank-slip') => {
     try {
       setIsExporting(true);
-      const items = buildDispatchLabels(records, defaults, labelOptions, postalRecipients);
-      const pdfBytes = await exportDispatchLabelsPdf({ items, options: labelOptions });
+      const targetMode = modeOverride ?? (activeTab === 'slips' ? 'bank-slip' : 'postal');
+      const opts: LabelOptions = {
+        ...labelOptions,
+        labelStyle: targetMode === 'bank-slip' ? 'bank-slip' : 'postal-tag',
+        postalSource: targetMode === 'bank-slip' ? 'records' : 'custom',
+      };
+      const items = buildDispatchLabels(records, defaults, opts, postalRecipients);
+      const pdfBytes = await exportDispatchLabelsPdf({
+        items,
+        options: opts,
+        customFont: activeLabelCustomFont,
+      });
       const filename =
-        labelOptions.labelStyle === 'postal-tag'
+        targetMode === 'postal'
           ? `Brandex_Postal_Tags_HalfA4_${new Date().toISOString().slice(0, 10)}.pdf`
-          : `Dispatch_Labels_HalfA4_${new Date().toISOString().slice(0, 10)}.pdf`;
+          : `Bank_Dispatch_Slips_HalfA4_${new Date().toISOString().slice(0, 10)}.pdf`;
       downloadBytesAsFile(pdfBytes, filename);
-      if (labelOptions.postalSource === 'records' || labelOptions.labelStyle === 'bank-slip') {
+      if (targetMode === 'bank-slip') {
         saveBatchToArchive('Dispatched');
       }
       showToast(`Exported ${items.length} Half-A4 tags to ${filename}`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Label PDF export failed');
+      showToast(err instanceof Error ? err.message : 'PDF export failed');
     } finally {
       setIsExporting(false);
     }
@@ -221,40 +370,48 @@ export default function App() {
     setTimeout(() => window.print(), 80);
   };
 
-  const handlePrintLabels = () => {
+  const handlePrintLabels = (modeOverride?: 'postal' | 'bank-slip') => {
+    const targetMode = modeOverride ?? (activeTab === 'slips' ? 'bank-slip' : 'postal');
     setPrintTarget('labels');
-    if (labelOptions.postalSource === 'records' || labelOptions.labelStyle === 'bank-slip') {
+    if (targetMode === 'bank-slip') {
       saveBatchToArchive('Dispatched');
     }
     setTimeout(() => window.print(), 80);
   };
 
-  const labelItems = useMemo(
-    () => buildDispatchLabels(records, defaults, labelOptions, postalRecipients),
-    [records, defaults, labelOptions, postalRecipients]
-  );
-
-  const labelPages = useMemo(() => {
-    if (labelOptions.layoutMode === 'single-half-a4') {
-      return labelItems.map((i) => [i]);
-    }
-    const pairs = [];
-    for (let i = 0; i < labelItems.length; i += 2) {
-      pairs.push(labelItems.slice(i, i + 2));
-    }
-    return pairs;
-  }, [labelItems, labelOptions.layoutMode]);
-
   const primaryCta = () => {
-    if (activeTab === 'labels') {
+    if (activeTab === 'welcome') {
+      return (
+        <button
+          type="button"
+          onClick={() => setActiveTab('merge')}
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          Open Form Merge
+        </button>
+      );
+    }
+    if (activeTab === 'postal') {
       return (
         <button
           type="button"
           disabled={labelItems.length === 0 || isExporting}
-          onClick={handleExportLabelsPdf}
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          onClick={() => handleExportLabelsPdf('postal')}
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#141B4D] text-white hover:bg-[#1E2A6E] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           Export Tags PDF
+        </button>
+      );
+    }
+    if (activeTab === 'slips') {
+      return (
+        <button
+          type="button"
+          disabled={labelItems.length === 0 || isExporting}
+          onClick={() => handleExportLabelsPdf('bank-slip')}
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          Export Slips PDF
         </button>
       );
     }
@@ -273,14 +430,14 @@ export default function App() {
   return (
     <>
       <div className="no-print min-h-screen flex flex-col bg-[#FAF8F7] text-slate-900">
-        {/* Top Bar Contract: Brand wordmark — 4 single-line nav links — 1 primary CTA */}
+        {/* Top Bar Contract: Brand wordmark — single-line nav links (Postal Tags separated) — 1 primary CTA */}
         <header className="sticky top-0 z-30 bg-white border-b border-[#C59B38]/35 px-6 py-3">
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-8">
             <a
-              href="#top"
+              href="#welcome"
               onClick={(e) => {
                 e.preventDefault();
-                setActiveTab('merge');
+                setActiveTab('welcome');
               }}
               className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#5B1020] whitespace-nowrap shrink-0"
             >
@@ -293,16 +450,17 @@ export default function App() {
               <span>Brandex Studio</span>
             </a>
 
-            <nav className="flex items-center gap-6 overflow-x-auto text-sm font-medium">
+            <nav className="flex items-center gap-5 overflow-x-auto text-sm font-medium">
               {(
                 [
+                  { id: 'welcome', label: 'Home' },
                   { id: 'data', label: 'Data & Import' },
                   { id: 'merge', label: 'Form Merge' },
-                  { id: 'labels', label: 'Dispatch & Postal Tags' },
-                  { id: 'records', label: 'Saved Records' },
+                  { id: 'records', label: 'Records & Library' },
                 ] as { id: WorkspaceTab; label: string }[]
               ).map((tab) => {
-                const isActive = activeTab === tab.id;
+                const isActive =
+                  activeTab === tab.id || (tab.id === 'merge' && activeTab === 'slips');
                 return (
                   <button
                     key={tab.id}
@@ -318,6 +476,20 @@ export default function App() {
                   </button>
                 );
               })}
+
+              <span className="h-4 w-px bg-[#C59B38]/40 shrink-0" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('postal')}
+                className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeTab === 'postal'
+                    ? 'border-[#141B4D] text-[#141B4D] font-semibold'
+                    : 'border-transparent text-slate-600 hover:text-[#141B4D] hover:border-[#141B4D]/40'
+                }`}
+              >
+                Postal Tags
+              </button>
             </nav>
 
             <div className="shrink-0">{primaryCta()}</div>
@@ -326,6 +498,19 @@ export default function App() {
 
         {/* Active Workspace */}
         <main className="flex-1">
+          {activeTab === 'welcome' && (
+            <WelcomeScreen
+              recordCount={records.length}
+              selectedRecordCount={selectedRecords.length}
+              archiveCount={archives.length}
+              postalCount={postalRecipients.length}
+              activePostalCount={activePostalCount}
+              customFonts={customFonts}
+              onNavigate={setActiveTab}
+              onUploadCustomFont={(file) => handleUploadCustomFont(file)}
+            />
+          )}
+
           {activeTab === 'data' && (
             <DataWorkspace
               records={records}
@@ -362,14 +547,19 @@ export default function App() {
               onChangePrintOptions={setPrintOptions}
               customBg={customBg}
               onChangeCustomBg={setCustomBg}
+              customFonts={customFonts}
+              onUploadCustomFont={handleUploadCustomFont}
+              onDeleteCustomFont={handleDeleteCustomFont}
+              onOpenBankSlips={() => setActiveTab('slips')}
               onExportPdf={handleExportFormsPdf}
               onPrintForms={handlePrintForms}
               isExporting={isExporting}
             />
           )}
 
-          {activeTab === 'labels' && (
+          {activeTab === 'slips' && (
             <DispatchLabelsWorkspace
+              mode="bank-slip"
               records={records}
               defaults={defaults}
               onChangeDefaults={setDefaults}
@@ -377,8 +567,32 @@ export default function App() {
               onChangeLabelOptions={setLabelOptions}
               postalRecipients={postalRecipients}
               onChangePostalRecipients={setPostalRecipients}
-              onExportLabelsPdf={handleExportLabelsPdf}
-              onPrintLabels={handlePrintLabels}
+              customFonts={customFonts}
+              onUploadCustomFont={handleUploadCustomFont}
+              onDeleteCustomFont={handleDeleteCustomFont}
+              onExportLabelsPdf={() => handleExportLabelsPdf('bank-slip')}
+              onPrintLabels={() => handlePrintLabels('bank-slip')}
+              onBack={() => setActiveTab('merge')}
+              isExporting={isExporting}
+            />
+          )}
+
+          {activeTab === 'postal' && (
+            <DispatchLabelsWorkspace
+              mode="postal"
+              records={records}
+              defaults={defaults}
+              onChangeDefaults={setDefaults}
+              labelOptions={labelOptions}
+              onChangeLabelOptions={setLabelOptions}
+              postalRecipients={postalRecipients}
+              onChangePostalRecipients={setPostalRecipients}
+              customFonts={customFonts}
+              onUploadCustomFont={handleUploadCustomFont}
+              onDeleteCustomFont={handleDeleteCustomFont}
+              onExportLabelsPdf={() => handleExportLabelsPdf('postal')}
+              onPrintLabels={() => handlePrintLabels('postal')}
+              onBack={() => setActiveTab('welcome')}
               isExporting={isExporting}
             />
           )}
@@ -386,6 +600,9 @@ export default function App() {
           {activeTab === 'records' && (
             <RecordsArchiveWorkspace
               batches={archives}
+              customFonts={customFonts}
+              customBg={customBg}
+              labelOptions={labelOptions}
               onLoadBatch={(batch) => {
                 setRecords(batch.records);
                 setDefaults(batch.defaults);
@@ -410,6 +627,7 @@ export default function App() {
                     placements,
                     printOptions,
                     customBg,
+                    customFont: activeFormCustomFont,
                   });
                   downloadBytesAsFile(
                     bytes,
@@ -421,6 +639,28 @@ export default function App() {
                 }
               }}
               onSaveCurrentBatch={() => saveBatchToArchive('Prepared')}
+              onUploadCustomFont={handleUploadCustomFont}
+              onDeleteCustomFont={handleDeleteCustomFont}
+              onApplyFontToForms={(fontId) => {
+                setPrintOptions((prev) => ({
+                  ...prev,
+                  fontFamily: 'custom',
+                  customFontId: fontId,
+                }));
+                setActiveTab('merge');
+                showToast('Applied custom font to Form Merge');
+              }}
+              onApplyFontToPostal={(fontId) => {
+                setLabelOptions((prev) => ({
+                  ...prev,
+                  fontFamily: 'custom',
+                  customFontId: fontId,
+                }));
+                setActiveTab('postal');
+                showToast('Applied custom font to Postal Mail Tags');
+              }}
+              onOpenBankSlips={() => setActiveTab('slips')}
+              onOpenFormMerge={() => setActiveTab('merge')}
             />
           )}
         </main>
@@ -443,6 +683,7 @@ export default function App() {
                   defaults={defaults}
                   placements={placements}
                   printOptions={printOptions}
+                  customFont={activeFormCustomFont}
                   backgroundUrl={customBg.frontImageUrl || DEFAULT_FRONT_IMAGE}
                 />
               </div>
@@ -464,21 +705,34 @@ export default function App() {
             <div
               key={`print-lbl-${pIdx}`}
               className={
-                labelOptions.layoutMode === 'two-up-a4' ? 'print-page-a4' : 'print-page-half-a4'
+                effectiveLabelOptions.layoutMode === 'two-up-a4'
+                  ? 'print-page-a4'
+                  : 'print-page-half-a4'
               }
             >
-              {pair[0] && <HalfA4LabelCard item={pair[0]} options={labelOptions} />}
-              {labelOptions.layoutMode === 'two-up-a4' && labelOptions.showCutLine && (
-                <div
-                  className="absolute left-0 right-0 flex items-center px-3"
-                  style={{ top: '148.5mm', transform: 'translateY(-50%)' }}
-                >
-                  <Scissors className="w-3.5 h-3.5 text-slate-400 mr-1.5" />
-                  <div className="flex-1 border-t border-dashed border-slate-400" />
-                </div>
+              {pair[0] && (
+                <HalfA4LabelCard
+                  item={pair[0]}
+                  options={effectiveLabelOptions}
+                  customFont={activeLabelCustomFont}
+                />
               )}
-              {labelOptions.layoutMode === 'two-up-a4' && pair[1] && (
-                <HalfA4LabelCard item={pair[1]} options={labelOptions} />
+              {effectiveLabelOptions.layoutMode === 'two-up-a4' &&
+                effectiveLabelOptions.showCutLine && (
+                  <div
+                    className="absolute left-0 right-0 flex items-center px-3"
+                    style={{ top: '148.5mm', transform: 'translateY(-50%)' }}
+                  >
+                    <Scissors className="w-3.5 h-3.5 text-slate-400 mr-1.5" />
+                    <div className="flex-1 border-t border-dashed border-slate-400" />
+                  </div>
+                )}
+              {effectiveLabelOptions.layoutMode === 'two-up-a4' && pair[1] && (
+                <HalfA4LabelCard
+                  item={pair[1]}
+                  options={effectiveLabelOptions}
+                  customFont={activeLabelCustomFont}
+                />
               )}
             </div>
           ))}

@@ -8,6 +8,7 @@ import {
   FileDown,
   Move,
   Printer,
+  ReceiptText,
   RotateCcw,
   SlidersHorizontal,
   Upload,
@@ -24,12 +25,14 @@ import {
   BatchDefaults,
   CurrencyCode,
   CustomBackgroundConfig,
+  CustomFontAsset,
   FieldPlacement,
   PrintOptions,
   RemittancePurpose,
   RemittanceRecord,
   TransactionMode,
 } from '../types';
+import { FontControlPanel } from './FontControlPanel';
 import { MergedFormSheet } from './MergedFormSheet';
 
 interface FormMergeWorkspaceProps {
@@ -44,6 +47,10 @@ interface FormMergeWorkspaceProps {
   onChangePrintOptions: (options: PrintOptions) => void;
   customBg: CustomBackgroundConfig;
   onChangeCustomBg: (bg: CustomBackgroundConfig) => void;
+  customFonts: CustomFontAsset[];
+  onUploadCustomFont: (file?: File, target?: 'form' | 'postal') => Promise<void>;
+  onDeleteCustomFont: (fontId: string) => void;
+  onOpenBankSlips: () => void;
   onExportPdf: () => Promise<void>;
   onPrintForms: () => void;
   isExporting: boolean;
@@ -65,10 +72,18 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
   onChangePrintOptions,
   customBg,
   onChangeCustomBg,
+  customFonts,
+  onUploadCustomFont,
+  onDeleteCustomFont,
+  onOpenBankSlips,
   onExportPdf,
   onPrintForms,
   isExporting,
 }) => {
+  const activeCustomFont =
+    printOptions.fontFamily === 'custom'
+      ? customFonts.find((f) => f.id === printOptions.customFontId) ?? customFonts[0] ?? null
+      : null;
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('defaults');
   const [zoom, setZoom] = useState<number>(0.78);
   const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front');
@@ -249,6 +264,16 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={onOpenBankSlips}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#7A1424]/40 hover:text-[#7A1424] transition-colors cursor-pointer whitespace-nowrap"
+              title="Generate Half-A4 Bank Dispatch Slips for this document batch"
+            >
+              <ReceiptText className="w-3.5 h-3.5" />
+              Bank Slips
+            </button>
           </div>
         </div>
 
@@ -275,6 +300,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                   defaults={defaults}
                   placements={placements}
                   printOptions={printOptions}
+                  customFont={activeCustomFont}
                   backgroundUrl={customBg.frontImageUrl || DEFAULT_FRONT_IMAGE}
                   interactive
                   activeFieldId={activeFieldId}
@@ -847,8 +873,57 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
 
               <hr className="border-slate-200" />
 
-              <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-slate-500">Text Formatting</h3>
+              <div className="space-y-3">
+                <h3 className="text-xs font-semibold text-slate-500">Typography &amp; Text Formatting</h3>
+
+                <FontControlPanel
+                  label="Form Font Family"
+                  fontFamily={printOptions.fontFamily ?? 'helvetica'}
+                  customFontId={printOptions.customFontId ?? null}
+                  customFonts={customFonts}
+                  onChangeFont={(family, fontId) =>
+                    onChangePrintOptions({
+                      ...printOptions,
+                      fontFamily: family,
+                      customFontId: fontId,
+                    })
+                  }
+                  onUploadCustomFont={(file) => onUploadCustomFont(file, 'form')}
+                  onDeleteCustomFont={onDeleteCustomFont}
+                />
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-700">Global Font Size Scale</span>
+                    <span className="inline-flex items-center gap-2 font-mono text-slate-600 tabular-nums">
+                      {Math.round((printOptions.fontScale ?? 1) * 100)}%
+                      {(printOptions.fontScale ?? 1) !== 1 && (
+                        <button
+                          type="button"
+                          onClick={() => onChangePrintOptions({ ...printOptions, fontScale: 1 })}
+                          className="text-[11px] font-sans font-medium text-[#7A1424] hover:underline cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.7}
+                    max={1.5}
+                    step={0.05}
+                    value={printOptions.fontScale ?? 1}
+                    onChange={(e) =>
+                      onChangePrintOptions({
+                        ...printOptions,
+                        fontScale: Number(e.target.value),
+                      })
+                    }
+                    className="w-full accent-[#7A1424] cursor-pointer"
+                  />
+                </label>
+
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="block space-y-1">
                     <span className="text-xs font-medium text-slate-700">Ink Color</span>

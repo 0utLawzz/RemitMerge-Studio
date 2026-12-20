@@ -348,12 +348,17 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   formatAmountsWithCommas: true,
   uppercaseText: false,
   dateFormatDDMMMYYYY: true,
+  fontFamily: 'helvetica',
+  fontScale: 1,
+  customFontId: null,
 };
 
 export const DEFAULT_LABEL_OPTIONS: LabelOptions = {
   labelStyle: 'postal-tag',
   postalSource: 'custom',
   brandexLogo: 'modern-horizontal',
+  customLogoDataUrl: null,
+  customLogoName: null,
   layoutMode: 'two-up-a4',
   groupingMode: 'per-record',
   showCutLine: true,
@@ -364,6 +369,14 @@ export const DEFAULT_LABEL_OPTIONS: LabelOptions = {
   labelHeaderTitle: 'OFFICIAL DISPATCH SLIP — REMITTANCE APPLICATION',
   customFooterNote: 'Please verify enclosed cheque & serial reference upon receipt.',
   enclosures: ['Remittance Application Form (Signed)', 'Original Cheque / Instrument', 'Applicant ID / Authority Letter'],
+  fontFamily: 'helvetica',
+  customFontId: null,
+  postalFontScale: 1,
+  postalNameSizePt: 20,
+  postalAddressSizePt: 12,
+  postalCitySizePt: 18,
+  postalSenderSizePt: 10,
+  postalPhoneSizePt: 14.5,
 };
 
 export const DEFAULT_POSTAL_RECIPIENTS: PostalRecipient[] = [

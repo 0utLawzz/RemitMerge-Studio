@@ -8,16 +8,19 @@ import {
 } from '../data/defaultData';
 import {
   BatchDefaults,
+  CustomFontAsset,
   FieldPlacement,
   PrintOptions,
   RemittanceRecord,
 } from '../types';
+import { getCssFontFamily } from '../utils/fontManager';
 
 interface MergedFormSheetProps {
   record: RemittanceRecord;
   defaults: BatchDefaults;
   placements: FieldPlacement[];
   printOptions: PrintOptions;
+  customFont?: CustomFontAsset | null;
   backgroundUrl?: string | null;
   interactive?: boolean;
   activeFieldId?: string | null;
@@ -33,6 +36,7 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
   defaults,
   placements,
   printOptions,
+  customFont = null,
   backgroundUrl,
   interactive = false,
   activeFieldId = null,
@@ -43,6 +47,8 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
   const ox = printOptions.globalOffsetXMm;
   const oy = printOptions.globalOffsetYMm;
   const imgSrc = backgroundUrl || DEFAULT_FRONT_IMAGE;
+  const fontScale = printOptions.fontScale ?? 1;
+  const cssFontFamily = getCssFontFamily(printOptions.fontFamily ?? 'helvetica', customFont);
 
   const startDrag = (e: React.PointerEvent, field: FieldPlacement) => {
     if (!interactive || !onMoveField) return;
@@ -222,8 +228,8 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
                 left: `${field.xMm + ox}mm`,
                 top: `${field.yMm + oy}mm`,
                 transform: 'translateY(-82%)',
-                fontSize: `${field.fontSizePt}pt`,
-                fontFamily: 'Helvetica, Arial, sans-serif',
+                fontSize: `${Number((field.fontSizePt * fontScale).toFixed(2))}pt`,
+                fontFamily: cssFontFamily,
                 fontWeight: printOptions.boldText ? 700 : 400,
                 color: value ? printOptions.textColor : '#94A3B8',
                 lineHeight: 1,
@@ -263,9 +269,9 @@ export const MergedFormSheet: React.FC<MergedFormSheetProps> = ({
               left: `${field.xMm + ox}mm`,
               top: `${field.yMm + oy}mm`,
               transform: 'translateY(-82%)',
-              fontSize: `${field.fontSizePt}pt`,
+              fontSize: `${Number((field.fontSizePt * fontScale).toFixed(2))}pt`,
               maxWidth: field.maxWidthMm ? `${field.maxWidthMm}mm` : undefined,
-              fontFamily: 'Helvetica, Arial, sans-serif',
+              fontFamily: cssFontFamily,
               fontWeight: printOptions.boldText ? 700 : 400,
               color: value ? printOptions.textColor : '#94A3B8',
               opacity: value ? 1 : 0.45,

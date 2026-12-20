@@ -1,13 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
   CheckCircle2,
   Clock,
   Download,
   FolderOpen,
+  ReceiptText,
   Search,
   Send,
   Trash2,
+  Type,
+  Upload,
 } from 'lucide-react';
 import {
   Bar,
@@ -19,9 +22,16 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { parseNumericAmount } from '../data/defaultData';
-import { SavedArchiveBatch } from '../types';
+import { BRANDEX_LOGOS, DEFAULT_BACK_IMAGE, DEFAULT_FRONT_IMAGE, parseNumericAmount } from '../data/defaultData';
+import {
+  BrandexLogoKey,
+  CustomBackgroundConfig,
+  CustomFontAsset,
+  LabelOptions,
+  SavedArchiveBatch,
+} from '../types';
 import { exportRecordsToCsv } from '../utils/csvParser';
+import { getCssFontFamily } from '../utils/fontManager';
 import { downloadBytesAsFile } from '../utils/pdfExporter';
 
 const CHART_PALETTE = ['#7A1424', '#9B2C3E', '#C59B38', '#5B1020', '#8C6D23', '#A34857'];
@@ -39,23 +49,43 @@ function truncateBranchLabel(name: string, maxLen = 28): string {
 
 interface RecordsArchiveWorkspaceProps {
   batches: SavedArchiveBatch[];
+  customFonts: CustomFontAsset[];
+  customBg: CustomBackgroundConfig;
+  labelOptions: LabelOptions;
   onLoadBatch: (batch: SavedArchiveBatch) => void;
   onUpdateStatus: (batchId: string, status: SavedArchiveBatch['status']) => void;
   onDeleteBatch: (batchId: string) => void;
   onReExportBatchPdf: (batch: SavedArchiveBatch) => Promise<void>;
   onSaveCurrentBatch: () => void;
+  onUploadCustomFont: (file?: File, target?: 'form' | 'postal') => Promise<void>;
+  onDeleteCustomFont: (fontId: string) => void;
+  onApplyFontToForms: (fontId: string) => void;
+  onApplyFontToPostal: (fontId: string) => void;
+  onOpenBankSlips: () => void;
+  onOpenFormMerge: () => void;
 }
 
 export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = ({
   batches,
+  customFonts,
+  customBg,
+  labelOptions,
   onLoadBatch,
   onUpdateStatus,
   onDeleteBatch,
   onReExportBatchPdf,
   onSaveCurrentBatch,
+  onUploadCustomFont,
+  onDeleteCustomFont,
+  onApplyFontToForms,
+  onApplyFontToPostal,
+  onOpenBankSlips,
+  onOpenFormMerge,
 }) => {
+  const [viewMode, setViewMode] = useState<'records' | 'library'>('records');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | SavedArchiveBatch['status']>('ALL');
+  const libraryFontInputRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -134,52 +164,286 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
     <div className="max-w-[1440px] mx-auto px-6 py-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Saved Batch Records &amp; Archive Log
+          <h1 className="font-serif-brand text-2xl font-bold tracking-tight text-[#2B0A12]">
+            Records &amp; Library
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Stored privately in this browser · Reload any past batch to reprint forms, export PDFs, or track dispatch status
+            Archived batches, branch remittance analytics, form templates, Brandex seals, and custom uploaded fonts
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onSaveCurrentBatch}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Archive className="w-4 h-4" />
-          Save Current Batch Snapshot
-        </button>
-      </div>
-
-      {/* Search & Status Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search saved batches by name, branch, or cheque no..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#7A1424]"
-          />
-        </div>
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-          {(['ALL', 'Prepared', 'Printed', 'Dispatched'] as const).map((st) => (
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
             <button
-              key={st}
               type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                statusFilter === st
+              onClick={() => setViewMode('records')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                viewMode === 'records'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {st === 'ALL' ? `All (${batches.length})` : st}
+              Saved Records ({batches.length})
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setViewMode('library')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                viewMode === 'library'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Library &amp; Fonts ({customFonts.length})
+            </button>
+          </div>
+          {viewMode === 'records' ? (
+            <button
+              type="button"
+              onClick={onSaveCurrentBatch}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Archive className="w-4 h-4" />
+              Save Current Batch
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => libraryFontInputRef.current?.click()}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Upload className="w-4 h-4" />
+              Upload Custom Font
+            </button>
+          )}
         </div>
       </div>
+
+      <input
+        ref={libraryFontInputRef}
+        type="file"
+        accept=".ttf,.otf,.woff,.woff2"
+        className="hidden"
+        onChange={(e) => {
+          onUploadCustomFont(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+
+      {viewMode === 'library' ? (
+        <div className="space-y-6">
+          {/* Custom Fonts Section */}
+          <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900 inline-flex items-center gap-2">
+                  <Type className="w-4 h-4 text-[#7A1424]" />
+                  Custom Font Library
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Upload .ttf or .otf fonts for direct embedding in exported PDFs (or .woff/.woff2 for browser preview &amp; print).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => libraryFontInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+              >
+                <Upload className="w-3.5 h-3.5" /> Add Font File
+              </button>
+            </div>
+
+            {customFonts.length === 0 ? (
+              <div className="py-10 px-4 text-center rounded-lg border border-dashed border-slate-300 bg-slate-50/50 space-y-2">
+                <p className="text-sm font-medium text-slate-800">No custom fonts uploaded yet</p>
+                <p className="text-xs text-slate-500">
+                  Built-in Helvetica, Times New Roman, and Courier New are always available. Upload a custom .ttf or .otf file to use it on forms or postal tags.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {customFonts.map((cf) => (
+                  <div
+                    key={cf.id}
+                    className="p-4 rounded-xl border border-slate-200 bg-[#FAF8F7] space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900 truncate">{cf.name}</div>
+                        <div className="text-xs font-mono text-slate-500 truncate">
+                          {cf.fileName} · {cf.format.toUpperCase()}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCustomFont(cf.id)}
+                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                        title="Delete custom font"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div
+                      style={{ fontFamily: getCssFontFamily('custom', cf) }}
+                      className="text-lg text-[#5B1020] bg-white border border-slate-200 rounded-lg px-3 py-2 truncate"
+                    >
+                      BRANDEX LAW ASSOCIATES · PKR 18,000/-
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onApplyFontToForms(cf.id)}
+                        className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#7A1424] text-white hover:bg-[#5E0F1B] cursor-pointer"
+                      >
+                        Use on Forms
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onApplyFontToPostal(cf.id)}
+                        className="px-3 py-1.5 text-xs font-semibold rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Use on Postal Tags
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Form Templates & Brandex Logo Assets */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            <section className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h2 className="text-base font-semibold text-slate-900">
+                    Active Form Templates
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={onOpenFormMerge}
+                    className="text-xs font-semibold text-[#7A1424] hover:underline cursor-pointer"
+                  >
+                    Manage in Form Merge
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <div className="aspect-[210/297] rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
+                      <img
+                        src={customBg.frontImageUrl || DEFAULT_FRONT_IMAGE}
+                        alt="Active Front Template"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="text-xs text-slate-700 font-medium truncate">
+                      Front: {customBg.frontFileName}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="aspect-[210/297] rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
+                      <img
+                        src={customBg.backImageUrl || DEFAULT_BACK_IMAGE}
+                        alt="Active Back Template"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="text-xs text-slate-700 font-medium truncate">
+                      Page 2: {customBg.backFileName}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenBankSlips}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer"
+              >
+                <ReceiptText className="w-4 h-4 text-[#7A1424]" />
+                Open Bank Remittance Dispatch Slips
+              </button>
+            </section>
+
+            <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+              <div className="border-b border-slate-100 pb-3">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Brandex Seals &amp; Logos
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Official presets plus any custom logo uploaded inside Postal Mail Tags.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {(Object.keys(BRANDEX_LOGOS) as BrandexLogoKey[]).map((key) => (
+                  <div
+                    key={key}
+                    className="p-3 rounded-lg border border-slate-200 bg-[#FAF8F7] space-y-2 text-center"
+                  >
+                    <div className="h-24 flex items-center justify-center bg-white rounded-md border border-slate-100 p-2">
+                      <img
+                        src={BRANDEX_LOGOS[key].src}
+                        alt={BRANDEX_LOGOS[key].label}
+                        referrerPolicy="no-referrer"
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+                    <div className="text-xs font-medium text-slate-700 leading-tight">
+                      {BRANDEX_LOGOS[key].label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {labelOptions.customLogoDataUrl && (
+                <div className="p-3 rounded-lg border border-[#7A1424]/30 bg-[#FDF8F8] flex items-center gap-3">
+                  <img
+                    src={labelOptions.customLogoDataUrl}
+                    alt="Uploaded custom logo"
+                    referrerPolicy="no-referrer"
+                    className="w-12 h-12 object-contain rounded bg-white border border-slate-200 p-1"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 truncate">
+                      {labelOptions.customLogoName || 'Custom Uploaded Logo'}
+                    </div>
+                    <div className="text-[11px] text-[#7A1424]">Active in Postal Mail Tags</div>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Search & Status Filter */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search saved batches by name, branch, or cheque no..."
+                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#7A1424]"
+              />
+            </div>
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {(['ALL', 'Prepared', 'Printed', 'Dispatched'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    statusFilter === st
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {st === 'ALL' ? `All (${batches.length})` : st}
+                </button>
+              ))}
+            </div>
+          </div>
 
       {/* Remittance Summary Analytics Chart by Branch */}
       {branchSummaryData.length > 0 && (
@@ -375,6 +639,8 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
             </table>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

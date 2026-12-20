@@ -1,4 +1,4 @@
-import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFFont, PDFImage, PDFPage, rgb } from 'pdf-lib';
 import {
   BRANDEX_LOGOS,
   CURRENCY_CHECKBOX_POSITIONS,
@@ -11,11 +11,13 @@ import {
 import {
   BatchDefaults,
   CustomBackgroundConfig,
+  CustomFontAsset,
   FieldPlacement,
   LabelOptions,
   PrintOptions,
   RemittanceRecord,
 } from '../types';
+import { dataUrlToUint8Array, embedSelectedPdfFonts } from './fontManager';
 import { DispatchLabelItem } from './labelGrouping';
 
 const A4_WIDTH_MM = 210;
@@ -141,17 +143,22 @@ export async function exportMergedFormsPdf(params: {
   placements: FieldPlacement[];
   printOptions: PrintOptions;
   customBg: CustomBackgroundConfig;
+  customFont?: CustomFontAsset | null;
 }): Promise<Uint8Array> {
-  const { records, defaults, placements, printOptions, customBg } = params;
+  const { records, defaults, placements, printOptions, customBg, customFont = null } = params;
   const activeRecords = records.filter((r) => r.selected);
   if (activeRecords.length === 0) {
     throw new Error('Select at least one record before exporting.');
   }
 
   const outPdf = await PDFDocument.create();
-  const fontRegular = await outPdf.embedFont(StandardFonts.Helvetica);
-  const fontBold = await outPdf.embedFont(StandardFonts.HelveticaBold);
-  const activeFont = printOptions.boldText ? fontBold : fontRegular;
+  const fonts = await embedSelectedPdfFonts(
+    outPdf,
+    printOptions.fontFamily ?? 'helvetica',
+    customFont
+  );
+  const activeFont = printOptions.boldText ? fonts.bold : fonts.regular;
+  const fontScale = printOptions.fontScale ?? 1;
   const textColor = hexToRgb(printOptions.textColor);
 
   let frontTemplateDoc: PDFDocument | null = null;
@@ -256,7 +263,7 @@ export async function exportMergedFormsPdf(params: {
           page.drawText(value[i], {
             x: mmXToPt(digitXMm, pageW),
             y: mmYFromTopToPt(digitYMm, pageH),
-            size: field.fontSizePt,
+            size: Number((field.fontSizePt * fontScale).toFixed(2)),
             font: activeFont,
             color: textColor,
           });
@@ -267,7 +274,16 @@ export async function exportMergedFormsPdf(params: {
       const xPt = mmXToPt(field.xMm + ox, pageW);
       const yPt = mmYFromTopToPt(field.yMm + oy, pageH);
       const maxWidthPt = field.maxWidthMm ? (field.maxWidthMm / A4_WIDTH_MM) * pageW : undefined;
-      drawFittedText(page, value, xPt, yPt, field.fontSizePt, maxWidthPt, activeFont, textColor);
+      drawFittedText(
+        page,
+        value,
+        xPt,
+        yPt,
+        Number((field.fontSizePt * fontScale).toFixed(2)),
+        maxWidthPt,
+        activeFont,
+        textColor
+      );
     }
 
     if (printOptions.includeBackPage) {
@@ -400,18 +416,27 @@ function drawPostalTagHalfA4Slot(
   });
 
   // Row 2 Left: Recipient Name (Bold Navy Uppercase)
+  const scale = options.postalFontScale ?? 1;
+  const baseNamePt = (options.postalNameSizePt ?? 20) * scale;
+  const addrPt = (options.postalAddressSizePt ?? 12) * scale;
+  const cityPt = (options.postalCitySizePt ?? 18) * scale;
+  const senderPt = (options.postalSenderSizePt ?? 10) * scale;
+  const leftPhonePt = (options.postalPhoneSizePt ?? 14.5) * scale;
+  const rightPhonePt = Math.max(8.5, (options.postalPhoneSizePt ?? 14.5) - 1) * scale;
+
   const nameText = sanitizeWinAnsi((item.recipientName || 'RECIPIENT NAME').toUpperCase());
   const nameMaxW = (splitX - marginX - 8) * MM_TO_PT;
-  let nameSize = 19;
-  while (fonts.bold.widthOfTextAtSize(nameText, nameSize) > nameMaxW && nameSize > 11.5) {
+  let nameSize = baseNamePt;
+  while (fonts.bold.widthOfTextAtSize(nameText, nameSize) > nameMaxW && nameSize > 10.5) {
     nameSize -= 0.5;
   }
   const nameLines = wrapTextLines(nameText, nameMaxW, fonts.bold, nameSize).slice(0, 2);
+  const nameStepMm = Math.max(5.5, (nameSize * 1.15) / MM_TO_PT);
   nameLines.forEach((ln, idx) => {
     const startY =
       nameLines.length === 1
         ? marginY + row1H + row2H * 0.62
-        : marginY + row1H + row2H * 0.44 + idx * 7.2;
+        : marginY + row1H + row2H * 0.43 + idx * nameStepMm;
     page.drawText(ln, {
       x: xFromLeft(marginX + 4),
       y: yFromTop(startY),
@@ -421,7 +446,7 @@ function drawPostalTagHalfA4Slot(
     });
   });
 
-  // Row 2 Right: Brandex Logo Image
+  // Row 2 Right: Brandex or Custom Logo Image
   if (logoImage) {
     const cellW = (marginX + boxW - splitX - 6) * MM_TO_PT;
     const cellH = (row2H - 4) * MM_TO_PT;
@@ -438,29 +463,30 @@ function drawPostalTagHalfA4Slot(
 
   // Row 3 Left: Recipient Address + Bold Red City
   const addrMaxW = (splitX - marginX - 8) * MM_TO_PT;
-  const addrLines = wrapTextLines(item.recipientAddress || '', addrMaxW, fonts.bold, 11.5).slice(0, 5);
+  const addrStepMm = Math.max(4.0, (addrPt * 1.32) / MM_TO_PT);
+  const addrLines = wrapTextLines(item.recipientAddress || '', addrMaxW, fonts.bold, addrPt).slice(0, 6);
   const cityText = sanitizeWinAnsi(item.recipientCity || '');
-  const totalBlockLines = addrLines.length + (cityText ? 1.4 : 0);
-  const addrStartMm = marginY + row1H + row2H + Math.max(8, (row3H - totalBlockLines * 5.6) / 2 + 2);
+  const totalBlockMm = addrLines.length * addrStepMm + (cityText ? (cityPt * 1.25) / MM_TO_PT : 0);
+  const addrStartMm = marginY + row1H + row2H + Math.max(7, (row3H - totalBlockMm) / 2 + 2.5);
 
   addrLines.forEach((ln, idx) => {
     page.drawText(ln, {
       x: xFromLeft(marginX + 4),
-      y: yFromTop(addrStartMm + idx * 5.6),
-      size: 11.5,
+      y: yFromTop(addrStartMm + idx * addrStepMm),
+      size: addrPt,
       font: fonts.bold,
       color: burgundy,
     });
   });
 
   if (cityText) {
-    const cityY = addrStartMm + addrLines.length * 5.6 + 2.5;
+    const cityY = addrStartMm + addrLines.length * addrStepMm + 2.4;
     drawFittedText(
       page,
       cityText,
       xFromLeft(marginX + 4),
       yFromTop(cityY),
-      17.5,
+      cityPt,
       addrMaxW,
       fonts.bold,
       vividRed
@@ -469,21 +495,22 @@ function drawPostalTagHalfA4Slot(
 
   // Row 3 Right: Sender Address (Centered Bold Burgundy Uppercase)
   const senderMaxW = (marginX + boxW - splitX - 8) * MM_TO_PT;
+  const senderStepMm = Math.max(3.6, (senderPt * 1.38) / MM_TO_PT);
   const senderLines = wrapTextLines(
     (item.senderAddress || '').toUpperCase(),
     senderMaxW,
     fonts.bold,
-    9.8
-  ).slice(0, 6);
+    senderPt
+  ).slice(0, 7);
   const senderStartMm =
-    marginY + row1H + row2H + Math.max(8, (row3H - senderLines.length * 5.0) / 2 + 2);
+    marginY + row1H + row2H + Math.max(7, (row3H - senderLines.length * senderStepMm) / 2 + 2.5);
 
   senderLines.forEach((ln, idx) => {
-    const lw = fonts.bold.widthOfTextAtSize(ln, 9.8);
+    const lw = fonts.bold.widthOfTextAtSize(ln, senderPt);
     page.drawText(ln, {
       x: xFromLeft(splitX) + ((marginX + boxW - splitX) * MM_TO_PT - lw) / 2,
-      y: yFromTop(senderStartMm + idx * 5.0),
-      size: 9.8,
+      y: yFromTop(senderStartMm + idx * senderStepMm),
+      size: senderPt,
       font: fonts.bold,
       color: burgundy,
     });
@@ -525,13 +552,18 @@ function drawPostalTagHalfA4Slot(
     black
   );
   const leftPhoneText = sanitizeWinAnsi(item.recipientPhone || '-');
-  const leftPhoneW = fonts.bold.widthOfTextAtSize(leftPhoneText, 14.5);
+  const leftPhoneMaxW = (splitX - (marginX + leftIconBoxW) - 4) * MM_TO_PT;
+  let fittedLeftPhone = leftPhonePt;
+  while (fonts.bold.widthOfTextAtSize(leftPhoneText, fittedLeftPhone) > leftPhoneMaxW && fittedLeftPhone > 9) {
+    fittedLeftPhone -= 0.5;
+  }
+  const leftPhoneW = fonts.bold.widthOfTextAtSize(leftPhoneText, fittedLeftPhone);
   page.drawText(leftPhoneText, {
     x:
       xFromLeft(marginX + leftIconBoxW) +
       ((splitX - (marginX + leftIconBoxW)) * MM_TO_PT - leftPhoneW) / 2,
     y: yFromTop(row4Top + row4H * 0.62),
-    size: 14.5,
+    size: fittedLeftPhone,
     font: fonts.bold,
     color: burgundy,
   });
@@ -552,13 +584,18 @@ function drawPostalTagHalfA4Slot(
     black
   );
   const rightPhoneText = sanitizeWinAnsi(item.senderPhone || '-');
-  const rightPhoneW = fonts.bold.widthOfTextAtSize(rightPhoneText, 13.5);
+  const rightPhoneMaxW = (marginX + boxW - (splitX + rightIconBoxW) - 4) * MM_TO_PT;
+  let fittedRightPhone = rightPhonePt;
+  while (fonts.bold.widthOfTextAtSize(rightPhoneText, fittedRightPhone) > rightPhoneMaxW && fittedRightPhone > 8.5) {
+    fittedRightPhone -= 0.5;
+  }
+  const rightPhoneW = fonts.bold.widthOfTextAtSize(rightPhoneText, fittedRightPhone);
   page.drawText(rightPhoneText, {
     x:
       xFromLeft(splitX + rightIconBoxW) +
       ((marginX + boxW - (splitX + rightIconBoxW)) * MM_TO_PT - rightPhoneW) / 2,
     y: yFromTop(row4Top + row4H * 0.62),
-    size: 13.5,
+    size: fittedRightPhone,
     font: fonts.bold,
     color: burgundy,
   });
@@ -908,24 +945,34 @@ function drawBankSlipHalfA4Slot(
 export async function exportDispatchLabelsPdf(params: {
   items: DispatchLabelItem[];
   options: LabelOptions;
+  customFont?: CustomFontAsset | null;
 }): Promise<Uint8Array> {
-  const { items, options } = params;
+  const { items, options, customFont = null } = params;
   if (items.length === 0) {
     throw new Error('Select at least one record to generate dispatch labels.');
   }
 
   const outPdf = await PDFDocument.create();
-  const regular = await outPdf.embedFont(StandardFonts.Helvetica);
-  const bold = await outPdf.embedFont(StandardFonts.HelveticaBold);
-  const mono = await outPdf.embedFont(StandardFonts.CourierBold);
-  const fonts = { regular, bold, mono };
+  const fonts = await embedSelectedPdfFonts(
+    outPdf,
+    options.fontFamily ?? 'helvetica',
+    customFont
+  );
 
   let embeddedLogo: PDFImage | null = null;
   if (options.labelStyle === 'postal-tag') {
     try {
-      const logoUrl = BRANDEX_LOGOS[options.brandexLogo]?.src ?? BRANDEX_LOGOS['modern-horizontal'].src;
-      const logoBytes = await fetchBytes(logoUrl);
-      embeddedLogo = await outPdf.embedJpg(logoBytes);
+      if (options.customLogoDataUrl) {
+        const logoBytes = dataUrlToUint8Array(options.customLogoDataUrl);
+        embeddedLogo = options.customLogoDataUrl.startsWith('data:image/png')
+          ? await outPdf.embedPng(logoBytes)
+          : await outPdf.embedJpg(logoBytes);
+      } else {
+        const logoUrl =
+          BRANDEX_LOGOS[options.brandexLogo]?.src ?? BRANDEX_LOGOS['modern-horizontal'].src;
+        const logoBytes = await fetchBytes(logoUrl);
+        embeddedLogo = await outPdf.embedJpg(logoBytes);
+      }
     } catch {
       embeddedLogo = null;
     }

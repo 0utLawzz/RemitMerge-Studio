@@ -1,4 +1,15 @@
-export type WorkspaceTab = 'data' | 'merge' | 'labels' | 'records';
+export type WorkspaceTab = 'welcome' | 'data' | 'merge' | 'slips' | 'records' | 'postal';
+
+export type FontFamilyOption = 'helvetica' | 'times' | 'courier' | 'custom';
+
+export interface CustomFontAsset {
+  id: string;
+  name: string;
+  familyName: string;
+  fileName: string;
+  format: 'ttf' | 'otf' | 'woff' | 'woff2';
+  dataUrl: string;
+}
 
 export type TransactionMode = 'PO' | 'RTGS' | 'FTT' | 'FDD' | 'Other';
 export type CurrencyCode = 'PKR' | 'USD' | 'GBP' | 'EUR' | 'AED' | 'CAD' | 'JPY' | 'AUD' | 'Other';
@@ -85,6 +96,9 @@ export interface PrintOptions {
   formatAmountsWithCommas: boolean;
   uppercaseText: boolean;
   dateFormatDDMMMYYYY: boolean;
+  fontFamily: FontFamilyOption;
+  fontScale: number;
+  customFontId: string | null;
 }
 
 export type BrandexLogoKey =
@@ -108,6 +122,8 @@ export interface LabelOptions {
   labelStyle: LabelStyle;
   postalSource: 'records' | 'custom';
   brandexLogo: BrandexLogoKey;
+  customLogoDataUrl: string | null;
+  customLogoName: string | null;
   layoutMode: 'two-up-a4' | 'single-half-a4';
   groupingMode: 'per-record' | 'by-cheque';
   showCutLine: boolean;
@@ -118,6 +134,14 @@ export interface LabelOptions {
   labelHeaderTitle: string;
   customFooterNote: string;
   enclosures: string[];
+  fontFamily: FontFamilyOption;
+  customFontId: string | null;
+  postalFontScale: number;
+  postalNameSizePt: number;
+  postalAddressSizePt: number;
+  postalCitySizePt: number;
+  postalSenderSizePt: number;
+  postalPhoneSizePt: number;
 }
 
 export interface CustomBackgroundConfig {
