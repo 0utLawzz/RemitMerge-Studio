@@ -137,6 +137,34 @@ async function fetchBytes(url: string): Promise<Uint8Array> {
   return new Uint8Array(buf);
 }
 
+async function embedImageDataUrl(outPdf: PDFDocument, dataUrl: string): Promise<PDFImage | null> {
+  try {
+    if (dataUrl.startsWith('data:image/png')) {
+      return await outPdf.embedPng(dataUrlToUint8Array(dataUrl));
+    }
+    if (dataUrl.startsWith('data:image/jpeg') || dataUrl.startsWith('data:image/jpg')) {
+      return await outPdf.embedJpg(dataUrlToUint8Array(dataUrl));
+    }
+    // Convert WebP / GIF / other browser-readable formats to PNG via canvas
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image load failed'));
+      el.src = dataUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || 160;
+    canvas.height = img.naturalHeight || 160;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const pngDataUrl = canvas.toDataURL('image/png');
+    return await outPdf.embedPng(dataUrlToUint8Array(pngDataUrl));
+  } catch {
+    return null;
+  }
+}
+
 export async function exportMergedFormsPdf(params: {
   records: RemittanceRecord[];
   defaults: BatchDefaults;
@@ -337,6 +365,7 @@ function drawPostalTagHalfA4Slot(
   options: LabelOptions,
   fonts: { regular: PDFFont; bold: PDFFont; mono: PDFFont },
   logoImage: PDFImage | null,
+  bottomImages: PDFImage[],
   pageHeightPt: number
 ) {
   const yFromTop = (localMm: number) => pageHeightPt - (slotTopMm + localMm) * MM_TO_PT;
@@ -346,6 +375,7 @@ function drawPostalTagHalfA4Slot(
   const navy = rgb(0.078, 0.106, 0.302); // #141B4D
   const vividRed = rgb(0.8, 0.114, 0.141); // #CC1D24
   const blush = rgb(0.992, 0.941, 0.941); // #FDF0F0
+  const stripBg = rgb(0.98, 0.965, 0.957); // #FAF6F4
   const black = rgb(0.06, 0.08, 0.12);
 
   const marginX = 12;
@@ -354,10 +384,12 @@ function drawPostalTagHalfA4Slot(
   const boxH = HALF_A4_HEIGHT_MM - marginY * 2; // 128.5mm
   const splitX = marginX + 108; // 58% left TO, 42% right FROM
 
+  const showBottom = Boolean(options.showPostalBottomStrip);
   const row1H = 11;
   const row2H = 28;
   const row4H = 19;
-  const row3H = boxH - row1H - row2H - row4H; // 70.5mm
+  const row5H = showBottom ? 14 : 0;
+  const row3H = boxH - row1H - row2H - row4H - row5H; // 70.5mm (or 56.5mm with fixed bottom strip)
 
   // Soft blush fill on TO Address cell
   page.drawRectangle({
@@ -367,6 +399,17 @@ function drawPostalTagHalfA4Slot(
     height: row3H * MM_TO_PT,
     color: blush,
   });
+
+  // Soft tint fill on optional fixed Row 5 Bottom Strip
+  if (showBottom) {
+    page.drawRectangle({
+      x: xFromLeft(marginX),
+      y: yFromTop(marginY + boxH),
+      width: boxW * MM_TO_PT,
+      height: row5H * MM_TO_PT,
+      color: stripBg,
+    });
+  }
 
   // Outer Frame
   page.drawRectangle({
@@ -378,16 +421,20 @@ function drawPostalTagHalfA4Slot(
     borderWidth: 2.3,
   });
 
-  // Vertical center split
+  // Vertical center split (ends cleanly above Row 5 bottom strip)
   page.drawLine({
     start: { x: xFromLeft(splitX), y: yFromTop(marginY) },
-    end: { x: xFromLeft(splitX), y: yFromTop(marginY + boxH) },
+    end: { x: xFromLeft(splitX), y: yFromTop(marginY + row1H + row2H + row3H + row4H) },
     thickness: 1.9,
     color: burgundy,
   });
 
   // Horizontal row dividers
-  [row1H, row1H + row2H, row1H + row2H + row3H].forEach((offsetMm) => {
+  const dividerOffsets = [row1H, row1H + row2H, row1H + row2H + row3H];
+  if (showBottom) {
+    dividerOffsets.push(row1H + row2H + row3H + row4H);
+  }
+  dividerOffsets.forEach((offsetMm) => {
     page.drawLine({
       start: { x: xFromLeft(marginX), y: yFromTop(marginY + offsetMm) },
       end: { x: xFromLeft(marginX + boxW), y: yFromTop(marginY + offsetMm) },
@@ -599,6 +646,108 @@ function drawPostalTagHalfA4Slot(
     font: fonts.bold,
     color: burgundy,
   });
+
+  // Row 5 (Optional, Fixed 14mm): Bottom Link / Text & Multiple Thumbnails
+  if (showBottom) {
+    const row5Top = row4Top + row4H;
+    const bottomMode = options.postalBottomMode ?? 'both';
+    const wantImages = (bottomMode === 'images' || bottomMode === 'both') && bottomImages.length > 0;
+    const rawBottomText = sanitizeWinAnsi((options.postalBottomText ?? '').trim());
+    const wantText = (bottomMode === 'text' || bottomMode === 'both') && Boolean(rawBottomText);
+
+    const innerPadMm = 4;
+    const maxStripWMm = boxW - innerPadMm * 2;
+    const thumbBoxWMm = 11;
+    const thumbBoxHMm = 10;
+    const thumbGapMm = 2;
+    const textGapMm = 3.5;
+
+    // Cap thumbnails gracefully so they never exceed the fixed strip width
+    const maxThumbsForSpace = wantText
+      ? Math.max(0, Math.floor((maxStripWMm * 0.58 + thumbGapMm) / (thumbBoxWMm + thumbGapMm)))
+      : Math.max(0, Math.floor((maxStripWMm + thumbGapMm) / (thumbBoxWMm + thumbGapMm)));
+    const visibleThumbs = wantImages ? bottomImages.slice(0, maxThumbsForSpace) : [];
+
+    const thumbsTotalWMm =
+      visibleThumbs.length > 0
+        ? visibleThumbs.length * thumbBoxWMm + (visibleThumbs.length - 1) * thumbGapMm
+        : 0;
+
+    const textMaxWPt = wantText
+      ? (maxStripWMm - (thumbsTotalWMm > 0 ? thumbsTotalWMm + textGapMm : 0)) * MM_TO_PT
+      : 0;
+    const bottomFontSize = 8.5;
+    const textLines = wantText
+      ? wrapTextLines(rawBottomText, Math.max(24, textMaxWPt), fonts.bold, bottomFontSize).slice(0, 2)
+      : [];
+    const maxTextLineWPt = textLines.reduce(
+      (max, ln) => Math.max(max, fonts.bold.widthOfTextAtSize(ln, bottomFontSize)),
+      0
+    );
+    const textBlockWMm = textLines.length > 0 ? maxTextLineWPt / MM_TO_PT : 0;
+
+    const contentTotalWMm =
+      thumbsTotalWMm +
+      textBlockWMm +
+      (thumbsTotalWMm > 0 && textBlockWMm > 0 ? textGapMm : 0);
+
+    let cursorXMm = marginX + (boxW - contentTotalWMm) / 2;
+
+    if (visibleThumbs.length > 0) {
+      const thumbTopMm = row5Top + (row5H - thumbBoxHMm) / 2;
+      visibleThumbs.forEach((img) => {
+        page.drawRectangle({
+          x: xFromLeft(cursorXMm),
+          y: yFromTop(thumbTopMm + thumbBoxHMm),
+          width: thumbBoxWMm * MM_TO_PT,
+          height: thumbBoxHMm * MM_TO_PT,
+          color: rgb(1, 1, 1),
+          borderColor: rgb(0.357, 0.063, 0.125),
+          borderWidth: 0.6,
+        });
+        const innerPadPt = 0.6 * MM_TO_PT;
+        const dims = img.scaleToFit(
+          thumbBoxWMm * MM_TO_PT - innerPadPt * 2,
+          thumbBoxHMm * MM_TO_PT - innerPadPt * 2
+        );
+        const ix = xFromLeft(cursorXMm) + (thumbBoxWMm * MM_TO_PT - dims.width) / 2;
+        const iy =
+          yFromTop(thumbTopMm + thumbBoxHMm) + (thumbBoxHMm * MM_TO_PT - dims.height) / 2;
+        page.drawImage(img, {
+          x: ix,
+          y: iy,
+          width: dims.width,
+          height: dims.height,
+        });
+        cursorXMm += thumbBoxWMm + thumbGapMm;
+      });
+      if (textLines.length > 0) {
+        cursorXMm += textGapMm - thumbGapMm;
+      }
+    }
+
+    if (textLines.length > 0) {
+      const lineStepMm = 3.5;
+      const startY =
+        textLines.length === 1
+          ? row5Top + row5H * 0.59
+          : row5Top + row5H * 0.43;
+      textLines.forEach((ln, idx) => {
+        const lw = fonts.bold.widthOfTextAtSize(ln, bottomFontSize);
+        const tx =
+          visibleThumbs.length > 0
+            ? xFromLeft(cursorXMm)
+            : xFromLeft(marginX) + (boxW * MM_TO_PT - lw) / 2;
+        page.drawText(ln, {
+          x: tx,
+          y: yFromTop(startY + idx * lineStepMm),
+          size: bottomFontSize,
+          font: fonts.bold,
+          color: burgundy,
+        });
+      });
+    }
+  }
 }
 
 function drawBankSlipHalfA4Slot(
@@ -960,13 +1109,12 @@ export async function exportDispatchLabelsPdf(params: {
   );
 
   let embeddedLogo: PDFImage | null = null;
+  const embeddedBottomImages: PDFImage[] = [];
+
   if (options.labelStyle === 'postal-tag') {
     try {
       if (options.customLogoDataUrl) {
-        const logoBytes = dataUrlToUint8Array(options.customLogoDataUrl);
-        embeddedLogo = options.customLogoDataUrl.startsWith('data:image/png')
-          ? await outPdf.embedPng(logoBytes)
-          : await outPdf.embedJpg(logoBytes);
+        embeddedLogo = await embedImageDataUrl(outPdf, options.customLogoDataUrl);
       } else {
         const logoUrl =
           BRANDEX_LOGOS[options.brandexLogo]?.src ?? BRANDEX_LOGOS['modern-horizontal'].src;
@@ -976,6 +1124,16 @@ export async function exportDispatchLabelsPdf(params: {
     } catch {
       embeddedLogo = null;
     }
+
+    if (
+      options.showPostalBottomStrip &&
+      (options.postalBottomMode === 'images' || options.postalBottomMode === 'both')
+    ) {
+      for (const bImg of options.postalBottomImages ?? []) {
+        const embedded = await embedImageDataUrl(outPdf, bImg.dataUrl);
+        if (embedded) embeddedBottomImages.push(embedded);
+      }
+    }
   }
 
   const a4W = A4_WIDTH_MM * MM_TO_PT;
@@ -984,7 +1142,16 @@ export async function exportDispatchLabelsPdf(params: {
 
   const drawSlot = (page: PDFPage, item: DispatchLabelItem, topMm: number, pageH: number) => {
     if (options.labelStyle === 'postal-tag') {
-      drawPostalTagHalfA4Slot(page, item, topMm, options, fonts, embeddedLogo, pageH);
+      drawPostalTagHalfA4Slot(
+        page,
+        item,
+        topMm,
+        options,
+        fonts,
+        embeddedLogo,
+        embeddedBottomImages,
+        pageH
+      );
     } else {
       drawBankSlipHalfA4Slot(page, item, topMm, options, fonts, a4W, pageH);
     }

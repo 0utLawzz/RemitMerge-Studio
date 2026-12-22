@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   FileDown,
+  ImagePlus,
   Plus,
   Printer,
   RotateCcw,
@@ -21,6 +22,8 @@ import {
   BrandexLogoKey,
   CustomFontAsset,
   LabelOptions,
+  PostalBottomImage,
+  PostalBottomStripMode,
   PostalRecipient,
   RemittanceRecord,
 } from '../types';
@@ -68,6 +71,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
   const [pageIdx, setPageIdx] = useState(0);
   const [recipientSearch, setRecipientSearch] = useState('');
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const bottomImagesInputRef = useRef<HTMLInputElement>(null);
   const zoom = 0.72;
 
   const effectiveOptions: LabelOptions = useMemo(
@@ -154,6 +158,64 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
       });
     };
     reader.readAsDataURL(file);
+  };
+
+  const compressThumbnailFile = async (file: File): Promise<PostalBottomImage | null> => {
+    if (!file.type.startsWith('image/')) return null;
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Read failed'));
+        reader.readAsDataURL(file);
+      });
+
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Load failed'));
+        el.src = dataUrl;
+      });
+
+      const maxDim = 240;
+      const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const w = Math.max(1, Math.round((img.naturalWidth || 120) * ratio));
+      const h = Math.max(1, Math.round((img.naturalHeight || 120) * ratio));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, w, h);
+      const output = file.type === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.88);
+      return {
+        id: `bimg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: file.name,
+        dataUrl: output,
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const handleUploadBottomImages = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    const results = await Promise.all(files.map(compressThumbnailFile));
+    const added = results.filter((item): item is PostalBottomImage => Boolean(item));
+    if (added.length === 0) return;
+    onChangeLabelOptions({
+      ...labelOptions,
+      showPostalBottomStrip: true,
+      postalBottomImages: [...(labelOptions.postalBottomImages ?? []), ...added],
+    });
+  };
+
+  const removeBottomImage = (id: string) => {
+    onChangeLabelOptions({
+      ...labelOptions,
+      postalBottomImages: (labelOptions.postalBottomImages ?? []).filter((img) => img.id !== id),
+    });
   };
 
   const resetPostalTypography = () => {
@@ -751,6 +813,166 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
                     />
                   </label>
+                </div>
+
+                <hr className="border-slate-200" />
+
+                {/* Optional Fixed-Height Bottom Link / Text & Multiple Thumbnail Images */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-slate-500">
+                      Bottom Strip (Fixed 14mm)
+                    </h3>
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(labelOptions.showPostalBottomStrip)}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            showPostalBottomStrip: e.target.checked,
+                          })
+                        }
+                        className="accent-[#7A1424]"
+                      />
+                      Enable
+                    </label>
+                  </div>
+
+                  {labelOptions.showPostalBottomStrip && (
+                    <div className="space-y-3 p-3 rounded-lg border border-slate-200 bg-slate-50/70">
+                      <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-200/70 rounded-lg text-[11px] font-medium">
+                        {(
+                          [
+                            { id: 'text', label: 'Text Only' },
+                            { id: 'images', label: 'Thumbnails' },
+                            { id: 'both', label: 'Both' },
+                          ] as { id: PostalBottomStripMode; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              onChangeLabelOptions({ ...labelOptions, postalBottomMode: opt.id })
+                            }
+                            className={`py-1 px-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                              (labelOptions.postalBottomMode ?? 'both') === opt.id
+                                ? 'bg-white text-slate-900 shadow-xs'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {((labelOptions.postalBottomMode ?? 'both') === 'text' ||
+                        (labelOptions.postalBottomMode ?? 'both') === 'both') && (
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-medium text-slate-700">
+                            Bottom Link / Note Text
+                          </span>
+                          <input
+                            type="text"
+                            value={labelOptions.postalBottomText ?? ''}
+                            onChange={(e) =>
+                              onChangeLabelOptions({
+                                ...labelOptions,
+                                postalBottomText: e.target.value,
+                              })
+                            }
+                            placeholder="e.g. www.brandex.pk · Legal Documents — Handle With Care"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
+                          />
+                        </label>
+                      )}
+
+                      {((labelOptions.postalBottomMode ?? 'both') === 'images' ||
+                        (labelOptions.postalBottomMode ?? 'both') === 'both') && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-medium text-slate-700">
+                              Thumbnail Images ({(labelOptions.postalBottomImages ?? []).length})
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {(labelOptions.postalBottomImages ?? []).length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onChangeLabelOptions({
+                                      ...labelOptions,
+                                      postalBottomImages: [],
+                                    })
+                                  }
+                                  className="text-[11px] text-slate-500 hover:text-red-600 cursor-pointer"
+                                >
+                                  Clear All
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => bottomImagesInputRef.current?.click()}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A1424] hover:underline cursor-pointer"
+                              >
+                                <ImagePlus className="w-3.5 h-3.5" /> Add Images
+                              </button>
+                            </div>
+                          </div>
+
+                          <input
+                            ref={bottomImagesInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            multiple
+                            className="hidden"
+                            onChange={(e) => {
+                              void handleUploadBottomImages(e.target.files);
+                              e.target.value = '';
+                            }}
+                          />
+
+                          {(labelOptions.postalBottomImages ?? []).length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                              {(labelOptions.postalBottomImages ?? []).map((img) => (
+                                <div
+                                  key={img.id}
+                                  className="relative group w-12 h-11 rounded-md border border-slate-300 bg-white p-0.5 flex items-center justify-center overflow-hidden"
+                                  title={img.name}
+                                >
+                                  <img
+                                    src={img.dataUrl}
+                                    alt={img.name}
+                                    referrerPolicy="no-referrer"
+                                    className="max-w-full max-h-full object-contain"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => removeBottomImage(img.id)}
+                                    aria-label={`Remove ${img.name}`}
+                                    className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/80 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                  >
+                                    <X className="w-2.5 h-2.5" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => bottomImagesInputRef.current?.click()}
+                              className="w-full py-3 rounded-md border border-dashed border-slate-300 bg-white text-[11px] text-slate-500 hover:border-[#7A1424]/50 hover:text-[#7A1424] transition-colors cursor-pointer"
+                            >
+                              Click to upload one or multiple images (PNG, JPG, WebP)
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <p className="text-[11px] text-slate-500 leading-snug">
+                        Locked to a fixed 14 mm height inside the existing Half-A4 border so the overall tag size never changes.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </>
             ) : (

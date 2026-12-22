@@ -115,6 +115,10 @@ export default function App() {
       postalCitySizePt: saved.postalCitySizePt ?? DEFAULT_LABEL_OPTIONS.postalCitySizePt,
       postalSenderSizePt: saved.postalSenderSizePt ?? DEFAULT_LABEL_OPTIONS.postalSenderSizePt,
       postalPhoneSizePt: saved.postalPhoneSizePt ?? DEFAULT_LABEL_OPTIONS.postalPhoneSizePt,
+      showPostalBottomStrip: saved.showPostalBottomStrip ?? false,
+      postalBottomMode: saved.postalBottomMode ?? 'both',
+      postalBottomText: saved.postalBottomText ?? '',
+      postalBottomImages: Array.isArray(saved.postalBottomImages) ? saved.postalBottomImages : [],
     };
   });
   const [postalRecipients, setPostalRecipients] = useState<PostalRecipient[]>(() =>

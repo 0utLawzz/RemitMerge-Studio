@@ -118,6 +118,14 @@ export interface PostalRecipient {
   selected: boolean;
 }
 
+export type PostalBottomStripMode = 'text' | 'images' | 'both';
+
+export interface PostalBottomImage {
+  id: string;
+  name: string;
+  dataUrl: string;
+}
+
 export interface LabelOptions {
   labelStyle: LabelStyle;
   postalSource: 'records' | 'custom';
@@ -142,6 +150,10 @@ export interface LabelOptions {
   postalCitySizePt: number;
   postalSenderSizePt: number;
   postalPhoneSizePt: number;
+  showPostalBottomStrip: boolean;
+  postalBottomMode: PostalBottomStripMode;
+  postalBottomText: string;
+  postalBottomImages: PostalBottomImage[];
 }
 
 export interface CustomBackgroundConfig {

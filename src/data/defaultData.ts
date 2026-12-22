@@ -377,6 +377,10 @@ export const DEFAULT_LABEL_OPTIONS: LabelOptions = {
   postalCitySizePt: 18,
   postalSenderSizePt: 10,
   postalPhoneSizePt: 14.5,
+  showPostalBottomStrip: false,
+  postalBottomMode: 'both',
+  postalBottomText: '',
+  postalBottomImages: [],
 };
 
 export const DEFAULT_POSTAL_RECIPIENTS: PostalRecipient[] = [

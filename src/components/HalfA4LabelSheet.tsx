@@ -33,6 +33,14 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
     const phonePt = Number(((options.postalPhoneSizePt ?? 14.5) * scale).toFixed(1));
     const senderPhonePt = Number((Math.max(8.5, (options.postalPhoneSizePt ?? 14.5) - 1) * scale).toFixed(1));
 
+    const showBottom = Boolean(options.showPostalBottomStrip);
+    const bottomMode = options.postalBottomMode ?? 'both';
+    const bottomImages = options.postalBottomImages ?? [];
+    const bottomText = (options.postalBottomText ?? '').trim();
+    const showImages = showBottom && (bottomMode === 'images' || bottomMode === 'both') && bottomImages.length > 0;
+    const showText = showBottom && (bottomMode === 'text' || bottomMode === 'both') && Boolean(bottomText);
+    const hasBottomPlaceholder = showBottom && !showImages && !showText;
+
     return (
       <div
         className="bg-white relative box-border flex flex-col justify-between"
@@ -118,7 +126,10 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
           </div>
 
           {/* Row 4: Phone Numbers */}
-          <div className="grid grid-cols-12 shrink-0" style={{ height: '19mm' }}>
+          <div
+            className={`grid grid-cols-12 shrink-0 ${showBottom ? 'border-b-[2pt] border-[#5B1020]' : ''}`}
+            style={{ height: '19mm' }}
+          >
             <div className="col-span-7 border-r-[2pt] border-[#5B1020] grid grid-cols-12">
               <div className="col-span-3 border-r-[2pt] border-[#5B1020] flex items-center justify-center">
                 <div className="w-10 h-10 rounded-full border-[2pt] border-slate-900 flex items-center justify-center text-slate-900">
@@ -150,6 +161,48 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Row 5 (Optional, Fixed Height 14mm): Bottom Link / Text & Multi-Image Thumbnails */}
+          {showBottom && (
+            <div
+              className="shrink-0 bg-[#FAF6F4] px-3 flex items-center justify-center gap-3 overflow-hidden"
+              style={{ height: '14mm' }}
+            >
+              {showImages && (
+                <div className="flex items-center gap-2 shrink-0 max-w-full overflow-hidden">
+                  {bottomImages.map((img) => (
+                    <div
+                      key={img.id}
+                      className="rounded border border-[#5B1020]/25 bg-white flex items-center justify-center overflow-hidden shrink-0"
+                      style={{ width: '11mm', height: '10mm', padding: '0.6mm' }}
+                    >
+                      <img
+                        src={img.dataUrl}
+                        alt={img.name}
+                        referrerPolicy="no-referrer"
+                        className="max-w-full max-h-full object-contain"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {showText && (
+                <div
+                  style={{ fontFamily: cssFontFamily }}
+                  className={`text-[8.5pt] font-bold text-[#5B1020] leading-[1.2] overflow-hidden line-clamp-2 break-words min-w-0 ${
+                    showImages ? 'text-left' : 'text-center'
+                  }`}
+                >
+                  {bottomText}
+                </div>
+              )}
+              {hasBottomPlaceholder && (
+                <span className="text-[7.5pt] text-slate-400 italic truncate">
+                  Bottom strip enabled — add text or upload thumbnail images in settings
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
