@@ -381,6 +381,11 @@ export const DEFAULT_LABEL_OPTIONS: LabelOptions = {
   postalBottomMode: 'both',
   postalBottomText: '',
   postalBottomImages: [],
+  showAccountTag: false,
+  accountTagStyle: 'ribbon',
+  accountTagLabel: 'A/C NO.',
+  accountTagNumber: '',
+  accountTagTitle: '',
 };
 
 export const DEFAULT_POSTAL_RECIPIENTS: PostalRecipient[] = [

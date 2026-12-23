@@ -41,6 +41,14 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
     const showText = showBottom && (bottomMode === 'text' || bottomMode === 'both') && Boolean(bottomText);
     const hasBottomPlaceholder = showBottom && !showImages && !showText;
 
+    const accountLabel = (options.accountTagLabel ?? 'A/C NO.').trim() || 'A/C NO.';
+    const accountNumber = (options.accountTagNumber ?? '').trim();
+    const accountTitle = (options.accountTagTitle ?? '').trim();
+    const accountStyle = options.accountTagStyle ?? 'ribbon';
+    const hasAccount = Boolean(options.showAccountTag) && Boolean(accountNumber);
+    const showAccountLabel = hasAccount && accountStyle === 'label';
+    const showAccountRibbon = hasAccount && accountStyle === 'ribbon';
+
     return (
       <div
         className="bg-white relative box-border flex flex-col justify-between"
@@ -109,15 +117,32 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
                 </div>
               )}
             </div>
-            <div className="col-span-5 bg-white px-4 py-3 flex flex-col items-center justify-center text-center overflow-hidden">
+            <div className="col-span-5 bg-white px-4 py-2.5 flex flex-col items-center justify-center text-center overflow-hidden gap-2">
               <div
                 style={{ fontFamily: cssFontFamily, fontSize: `${senderPt}pt` }}
-                className="font-bold uppercase text-[#5B1020] leading-[1.38] whitespace-pre-line break-words"
+                className="font-bold uppercase text-[#5B1020] leading-[1.32] whitespace-pre-line break-words"
               >
                 {item.senderAddress}
               </div>
+              {showAccountLabel && (
+                <div className="w-full max-w-[66mm] rounded border border-[#C59B38] bg-[#FDF8F8] px-2.5 py-1.5 text-left border-l-[3pt] border-l-[#7A1424] shrink-0 overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 leading-none">
+                    <span className="text-[6.2pt] font-bold uppercase tracking-wider text-[#7A1424] truncate">
+                      {accountLabel}
+                    </span>
+                    {accountTitle && (
+                      <span className="text-[6pt] font-semibold text-slate-600 truncate max-w-[34mm]">
+                        {accountTitle}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[8.8pt] font-bold text-[#141B4D] tabular-nums tracking-tight truncate">
+                    {accountNumber}
+                  </div>
+                </div>
+              )}
               {options.showPostalRefBadge && (item.serialRefs.length > 0 || item.chequeNos.length > 0) && (
-                <div className="mt-2 font-mono text-[7.5pt] font-semibold text-slate-500">
+                <div className="font-mono text-[7.5pt] font-semibold text-slate-500">
                   {item.serialRefs.length > 0 ? `S# ${item.serialRefs.join(', ')}` : ''}
                   {item.chequeNos.length > 0 ? ` · ${item.chequeNos.join(', ')}` : ''}
                 </div>
@@ -127,7 +152,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
 
           {/* Row 4: Phone Numbers */}
           <div
-            className={`grid grid-cols-12 shrink-0 ${showBottom ? 'border-b-[2pt] border-[#5B1020]' : ''}`}
+            className={`grid grid-cols-12 shrink-0 ${showAccountRibbon || showBottom ? 'border-b-[2pt] border-[#5B1020]' : ''}`}
             style={{ height: '19mm' }}
           >
             <div className="col-span-7 border-r-[2pt] border-[#5B1020] grid grid-cols-12">
@@ -161,6 +186,31 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Optional Account Number Ribbon (Fixed 8.5mm full-width band) */}
+          {showAccountRibbon && (
+            <div
+              className={`shrink-0 bg-[#7A1424] text-white px-4 flex items-center justify-center gap-2.5 overflow-hidden border-t-[1pt] border-t-[#C59B38] ${
+                showBottom ? 'border-b-[1.5pt] border-b-[#C59B38]' : ''
+              }`}
+              style={{ height: '8.5mm' }}
+            >
+              <span className="text-[7.2pt] font-bold uppercase tracking-widest text-[#FDE68A] whitespace-nowrap shrink-0">
+                {accountLabel}
+              </span>
+              <span className="font-mono text-[10.5pt] font-bold tracking-wider text-white tabular-nums whitespace-nowrap">
+                {accountNumber}
+              </span>
+              {accountTitle && (
+                <>
+                  <span className="text-[#C59B38] text-[9pt] shrink-0">|</span>
+                  <span className="text-[7.5pt] font-semibold uppercase tracking-wide text-[#FDF8F8] truncate">
+                    {accountTitle}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Row 5 (Optional, Fixed Height 14mm): Bottom Link / Text & Multi-Image Thumbnails */}
           {showBottom && (

@@ -126,6 +126,15 @@ export interface PostalBottomImage {
   dataUrl: string;
 }
 
+export type AccountTagStyle = 'label' | 'ribbon';
+
+export interface SavedAccountTag {
+  id: string;
+  label: string;
+  accountNumber: string;
+  accountTitle?: string;
+}
+
 export interface LabelOptions {
   labelStyle: LabelStyle;
   postalSource: 'records' | 'custom';
@@ -154,6 +163,11 @@ export interface LabelOptions {
   postalBottomMode: PostalBottomStripMode;
   postalBottomText: string;
   postalBottomImages: PostalBottomImage[];
+  showAccountTag: boolean;
+  accountTagStyle: AccountTagStyle;
+  accountTagLabel: string;
+  accountTagNumber: string;
+  accountTagTitle: string;
 }
 
 export interface CustomBackgroundConfig {

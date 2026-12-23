@@ -384,12 +384,26 @@ function drawPostalTagHalfA4Slot(
   const boxH = HALF_A4_HEIGHT_MM - marginY * 2; // 128.5mm
   const splitX = marginX + 108; // 58% left TO, 42% right FROM
 
+  const gold = rgb(0.773, 0.608, 0.22); // #C59B38
+  const crimson = rgb(0.478, 0.078, 0.141); // #7A1424
+  const goldLight = rgb(0.992, 0.902, 0.541); // #FDE68A
+  const labelBg = rgb(0.992, 0.973, 0.973); // #FDF8F8
+
+  const accountLabel = sanitizeWinAnsi((options.accountTagLabel ?? 'A/C NO.').trim() || 'A/C NO.');
+  const accountNumber = sanitizeWinAnsi((options.accountTagNumber ?? '').trim());
+  const accountTitle = sanitizeWinAnsi((options.accountTagTitle ?? '').trim());
+  const accountStyle = options.accountTagStyle ?? 'ribbon';
+  const hasAccount = Boolean(options.showAccountTag) && Boolean(accountNumber);
+  const showAccountLabel = hasAccount && accountStyle === 'label';
+  const showAccountRibbon = hasAccount && accountStyle === 'ribbon';
+
   const showBottom = Boolean(options.showPostalBottomStrip);
   const row1H = 11;
   const row2H = 28;
   const row4H = 19;
+  const ribbonH = showAccountRibbon ? 8.5 : 0;
   const row5H = showBottom ? 14 : 0;
-  const row3H = boxH - row1H - row2H - row4H - row5H; // 70.5mm (or 56.5mm with fixed bottom strip)
+  const row3H = boxH - row1H - row2H - row4H - ribbonH - row5H;
 
   // Soft blush fill on TO Address cell
   page.drawRectangle({
@@ -411,6 +425,32 @@ function drawPostalTagHalfA4Slot(
     });
   }
 
+  // Full-width crimson background for optional fixed 8.5mm Account Number Ribbon
+  if (showAccountRibbon) {
+    const ribbonTopMm = marginY + row1H + row2H + row3H + row4H;
+    page.drawRectangle({
+      x: xFromLeft(marginX),
+      y: yFromTop(ribbonTopMm + ribbonH),
+      width: boxW * MM_TO_PT,
+      height: ribbonH * MM_TO_PT,
+      color: crimson,
+    });
+    page.drawLine({
+      start: { x: xFromLeft(marginX), y: yFromTop(ribbonTopMm) },
+      end: { x: xFromLeft(marginX + boxW), y: yFromTop(ribbonTopMm) },
+      thickness: 1.2,
+      color: gold,
+    });
+    if (showBottom) {
+      page.drawLine({
+        start: { x: xFromLeft(marginX), y: yFromTop(ribbonTopMm + ribbonH) },
+        end: { x: xFromLeft(marginX + boxW), y: yFromTop(ribbonTopMm + ribbonH) },
+        thickness: 1.4,
+        color: gold,
+      });
+    }
+  }
+
   // Outer Frame
   page.drawRectangle({
     x: xFromLeft(marginX),
@@ -421,7 +461,7 @@ function drawPostalTagHalfA4Slot(
     borderWidth: 2.3,
   });
 
-  // Vertical center split (ends cleanly above Row 5 bottom strip)
+  // Vertical center split (ends cleanly above Ribbon / Row 5 bottom strip)
   page.drawLine({
     start: { x: xFromLeft(splitX), y: yFromTop(marginY) },
     end: { x: xFromLeft(splitX), y: yFromTop(marginY + row1H + row2H + row3H + row4H) },
@@ -431,7 +471,7 @@ function drawPostalTagHalfA4Slot(
 
   // Horizontal row dividers
   const dividerOffsets = [row1H, row1H + row2H, row1H + row2H + row3H];
-  if (showBottom) {
+  if (showAccountRibbon || showBottom) {
     dividerOffsets.push(row1H + row2H + row3H + row4H);
   }
   dividerOffsets.forEach((offsetMm) => {
@@ -542,15 +582,21 @@ function drawPostalTagHalfA4Slot(
 
   // Row 3 Right: Sender Address (Centered Bold Burgundy Uppercase)
   const senderMaxW = (marginX + boxW - splitX - 8) * MM_TO_PT;
-  const senderStepMm = Math.max(3.6, (senderPt * 1.38) / MM_TO_PT);
+  const senderStepMm = Math.max(3.4, (senderPt * 1.32) / MM_TO_PT);
   const senderLines = wrapTextLines(
     (item.senderAddress || '').toUpperCase(),
     senderMaxW,
     fonts.bold,
     senderPt
-  ).slice(0, 7);
+  ).slice(0, showAccountLabel ? 5 : 7);
+  const labelBoxHMm = 11.5;
+  const reservedBottomMm = showAccountLabel ? labelBoxHMm + 5 : 0;
+  const availableSenderHMm = Math.max(12, row3H - reservedBottomMm);
   const senderStartMm =
-    marginY + row1H + row2H + Math.max(7, (row3H - senderLines.length * senderStepMm) / 2 + 2.5);
+    marginY +
+    row1H +
+    row2H +
+    Math.max(5.5, (availableSenderHMm - senderLines.length * senderStepMm) / 2 + 2.2);
 
   senderLines.forEach((ln, idx) => {
     const lw = fonts.bold.widthOfTextAtSize(ln, senderPt);
@@ -563,6 +609,70 @@ function drawPostalTagHalfA4Slot(
     });
   });
 
+  // Optional Account Number Label Badge inside FROM column
+  if (showAccountLabel) {
+    const cellW = marginX + boxW - splitX;
+    const badgeW = Math.min(66, cellW - 8);
+    const badgeX = splitX + (cellW - badgeW) / 2;
+    const badgeBottomMm = marginY + row1H + row2H + row3H - (options.showPostalRefBadge ? 6 : 3);
+    const badgeTopMm = badgeBottomMm - labelBoxHMm;
+
+    page.drawRectangle({
+      x: xFromLeft(badgeX),
+      y: yFromTop(badgeBottomMm),
+      width: badgeW * MM_TO_PT,
+      height: labelBoxHMm * MM_TO_PT,
+      color: labelBg,
+      borderColor: gold,
+      borderWidth: 0.9,
+    });
+    // Crimson left accent bar
+    page.drawRectangle({
+      x: xFromLeft(badgeX),
+      y: yFromTop(badgeBottomMm),
+      width: 1.5 * MM_TO_PT,
+      height: labelBoxHMm * MM_TO_PT,
+      color: crimson,
+    });
+
+    const innerLeft = xFromLeft(badgeX + 3.2);
+    const innerMaxW = (badgeW - 5.2) * MM_TO_PT;
+    const topLabel = accountLabel.toUpperCase();
+    page.drawText(topLabel, {
+      x: innerLeft,
+      y: yFromTop(badgeTopMm + 4),
+      size: 6.2,
+      font: fonts.bold,
+      color: crimson,
+    });
+    if (accountTitle) {
+      const titleMaxW = Math.max(18, innerMaxW - fonts.bold.widthOfTextAtSize(topLabel, 6.2) - 4);
+      let titleText = accountTitle;
+      while (fonts.regular.widthOfTextAtSize(titleText, 6) > titleMaxW && titleText.length > 3) {
+        titleText = titleText.slice(0, -1);
+      }
+      const tw = fonts.regular.widthOfTextAtSize(titleText, 6);
+      page.drawText(titleText, {
+        x: xFromLeft(badgeX + badgeW - 2) - tw,
+        y: yFromTop(badgeTopMm + 4),
+        size: 6,
+        font: fonts.regular,
+        color: rgb(0.35, 0.39, 0.45),
+      });
+    }
+    let accSize = 8.8;
+    while (fonts.mono.widthOfTextAtSize(accountNumber, accSize) > innerMaxW && accSize > 6.5) {
+      accSize -= 0.3;
+    }
+    page.drawText(accountNumber, {
+      x: innerLeft,
+      y: yFromTop(badgeTopMm + 9.2),
+      size: accSize,
+      font: fonts.mono,
+      color: navy,
+    });
+  }
+
   if (options.showPostalRefBadge && (item.serialRefs.length > 0 || item.chequeNos.length > 0)) {
     const refStr = sanitizeWinAnsi(
       `${item.serialRefs.length ? `S# ${item.serialRefs.join(', ')}` : ''}${
@@ -572,7 +682,7 @@ function drawPostalTagHalfA4Slot(
     const rw = fonts.mono.widthOfTextAtSize(refStr, 7.5);
     page.drawText(refStr, {
       x: xFromLeft(splitX) + ((marginX + boxW - splitX) * MM_TO_PT - rw) / 2,
-      y: yFromTop(marginY + row1H + row2H + row3H - 4),
+      y: yFromTop(marginY + row1H + row2H + row3H - 2.6),
       size: 7.5,
       font: fonts.mono,
       color: rgb(0.39, 0.45, 0.54),
@@ -647,9 +757,61 @@ function drawPostalTagHalfA4Slot(
     color: burgundy,
   });
 
+  // Optional Account Number Ribbon (Fixed 8.5mm full-width band)
+  if (showAccountRibbon) {
+    const ribbonTopMm = row4Top + row4H;
+    const ribbonLabelText = accountLabel.toUpperCase();
+    const ribbonTitleText = accountTitle ? `  |  ${accountTitle.toUpperCase()}` : '';
+    const maxRibbonWPt = (boxW - 10) * MM_TO_PT;
+    const labelSize = 7.2;
+    let numSize = 10.5;
+    const titleSize = 7.5;
+    const measureTotal = () =>
+      fonts.bold.widthOfTextAtSize(ribbonLabelText, labelSize) +
+      8 +
+      fonts.mono.widthOfTextAtSize(accountNumber, numSize) +
+      (ribbonTitleText ? fonts.bold.widthOfTextAtSize(ribbonTitleText, titleSize) : 0);
+
+    while (measureTotal() > maxRibbonWPt && numSize > 7.5) {
+      numSize -= 0.4;
+    }
+
+    const totalW = measureTotal();
+    let rx = xFromLeft(marginX) + (boxW * MM_TO_PT - totalW) / 2;
+    const ry = yFromTop(ribbonTopMm + ribbonH * 0.64);
+
+    page.drawText(ribbonLabelText, {
+      x: rx,
+      y: ry,
+      size: labelSize,
+      font: fonts.bold,
+      color: goldLight,
+    });
+    rx += fonts.bold.widthOfTextAtSize(ribbonLabelText, labelSize) + 8;
+
+    page.drawText(accountNumber, {
+      x: rx,
+      y: ry,
+      size: numSize,
+      font: fonts.mono,
+      color: rgb(1, 1, 1),
+    });
+    rx += fonts.mono.widthOfTextAtSize(accountNumber, numSize);
+
+    if (ribbonTitleText) {
+      page.drawText(ribbonTitleText, {
+        x: rx,
+        y: ry,
+        size: titleSize,
+        font: fonts.bold,
+        color: labelBg,
+      });
+    }
+  }
+
   // Row 5 (Optional, Fixed 14mm): Bottom Link / Text & Multiple Thumbnails
   if (showBottom) {
-    const row5Top = row4Top + row4H;
+    const row5Top = row4Top + row4H + ribbonH;
     const bottomMode = options.postalBottomMode ?? 'both';
     const wantImages = (bottomMode === 'images' || bottomMode === 'both') && bottomImages.length > 0;
     const rawBottomText = sanitizeWinAnsi((options.postalBottomText ?? '').trim());

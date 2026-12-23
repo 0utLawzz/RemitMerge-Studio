@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import { BRANDEX_LOGOS, DEFAULT_LABEL_OPTIONS } from '../data/defaultData';
 import {
+  AccountTagStyle,
   BatchDefaults,
   BrandexLogoKey,
   CustomFontAsset,
@@ -26,6 +29,7 @@ import {
   PostalBottomStripMode,
   PostalRecipient,
   RemittanceRecord,
+  SavedAccountTag,
 } from '../types';
 import { buildDispatchLabels } from '../utils/labelGrouping';
 import { FontControlPanel } from './FontControlPanel';
@@ -40,6 +44,8 @@ interface DispatchLabelsWorkspaceProps {
   onChangeLabelOptions: (options: LabelOptions) => void;
   postalRecipients: PostalRecipient[];
   onChangePostalRecipients: (recipients: PostalRecipient[]) => void;
+  savedAccountTags: SavedAccountTag[];
+  onChangeSavedAccountTags: (tags: SavedAccountTag[]) => void;
   customFonts: CustomFontAsset[];
   onUploadCustomFont: (file?: File, target?: 'form' | 'postal') => Promise<void>;
   onDeleteCustomFont: (fontId: string) => void;
@@ -60,6 +66,8 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
   onChangeLabelOptions,
   postalRecipients,
   onChangePostalRecipients,
+  savedAccountTags,
+  onChangeSavedAccountTags,
   customFonts,
   onUploadCustomFont,
   onDeleteCustomFont,
@@ -70,6 +78,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
 }) => {
   const [pageIdx, setPageIdx] = useState(0);
   const [recipientSearch, setRecipientSearch] = useState('');
+  const [accountSavedFlash, setAccountSavedFlash] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bottomImagesInputRef = useRef<HTMLInputElement>(null);
   const zoom = 0.72;
@@ -228,6 +237,49 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
       postalSenderSizePt: DEFAULT_LABEL_OPTIONS.postalSenderSizePt,
       postalPhoneSizePt: DEFAULT_LABEL_OPTIONS.postalPhoneSizePt,
     });
+  };
+
+  const handleSaveAccountTag = () => {
+    const accountNumber = (labelOptions.accountTagNumber ?? '').trim();
+    if (!accountNumber) return;
+    const label = (labelOptions.accountTagLabel ?? 'A/C NO.').trim() || 'A/C NO.';
+    const accountTitle = (labelOptions.accountTagTitle ?? '').trim();
+
+    const existingIdx = savedAccountTags.findIndex(
+      (t) => t.accountNumber.trim().toLowerCase() === accountNumber.toLowerCase()
+    );
+    if (existingIdx >= 0) {
+      const updated = savedAccountTags.map((t, idx) =>
+        idx === existingIdx ? { ...t, label, accountNumber, accountTitle } : t
+      );
+      onChangeSavedAccountTags(updated);
+    } else {
+      onChangeSavedAccountTags([
+        {
+          id: `acct-${Date.now()}`,
+          label,
+          accountNumber,
+          accountTitle,
+        },
+        ...savedAccountTags,
+      ]);
+    }
+    setAccountSavedFlash(true);
+    setTimeout(() => setAccountSavedFlash(false), 1800);
+  };
+
+  const handleApplySavedAccount = (tag: SavedAccountTag) => {
+    onChangeLabelOptions({
+      ...labelOptions,
+      showAccountTag: true,
+      accountTagLabel: tag.label,
+      accountTagNumber: tag.accountNumber,
+      accountTagTitle: tag.accountTitle ?? '',
+    });
+  };
+
+  const handleDeleteSavedAccount = (id: string) => {
+    onChangeSavedAccountTags(savedAccountTags.filter((t) => t.id !== id));
   };
 
   return (
@@ -557,6 +609,204 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                   <p className="text-[11px] text-slate-500 leading-snug">
                     Fixed 14 mm height inside the Half-A4 border so overall tag size never changes.
                   </p>
+                </div>
+
+                {/* Account Number Tag (Label or Ribbon) with Save for Reuse */}
+                <div className="space-y-3 p-3.5 rounded-xl border border-[#C59B38]/45 bg-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-[#5B1020]">
+                      Account Number Tag
+                    </h3>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(labelOptions.showAccountTag)}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            showAccountTag: e.target.checked,
+                          })
+                        }
+                        className="accent-[#7A1424]"
+                      />
+                      Show on Tag
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg text-[11px] font-medium">
+                    {(
+                      [
+                        { id: 'label', label: 'Label Badge' },
+                        { id: 'ribbon', label: 'Full Ribbon' },
+                      ] as { id: AccountTagStyle; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            accountTagStyle: opt.id,
+                            showAccountTag:
+                              Boolean((labelOptions.accountTagNumber ?? '').trim()) ||
+                              Boolean(labelOptions.showAccountTag),
+                          })
+                        }
+                        className={`py-1 px-2 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                          (labelOptions.accountTagStyle ?? 'ribbon') === opt.id
+                            ? 'bg-white text-[#5B1020] shadow-xs font-semibold'
+                            : 'text-slate-600'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-2">
+                    <label className="col-span-2 block space-y-1">
+                      <span className="text-[11px] font-medium text-slate-700">Tag Label</span>
+                      <input
+                        type="text"
+                        value={labelOptions.accountTagLabel ?? 'A/C NO.'}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            accountTagLabel: e.target.value,
+                          })
+                        }
+                        placeholder="A/C NO."
+                        className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
+                      />
+                    </label>
+                    <label className="col-span-3 block space-y-1">
+                      <span className="text-[11px] font-medium text-slate-700">Account Number</span>
+                      <input
+                        type="text"
+                        value={labelOptions.accountTagNumber ?? ''}
+                        onChange={(e) => {
+                          const nextNum = e.target.value;
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            accountTagNumber: nextNum,
+                            showAccountTag: nextNum.trim().length > 0 ? true : false,
+                          });
+                        }}
+                        placeholder="0102-0105123456"
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-[#141B4D] focus:outline-none focus:border-[#7A1424]"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium text-slate-700">
+                      Bank / Account Title (Optional)
+                    </span>
+                    <input
+                      type="text"
+                      value={labelOptions.accountTagTitle ?? ''}
+                      onChange={(e) =>
+                        onChangeLabelOptions({
+                          ...labelOptions,
+                          accountTagTitle: e.target.value,
+                        })
+                      }
+                      placeholder="e.g. Meezan Bank · Brandex Law"
+                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
+                    />
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!(labelOptions.accountTagNumber ?? '').trim()}
+                      onClick={handleSaveAccountTag}
+                      className="inline-flex items-center justify-center gap-1.5 flex-1 px-3 py-1.5 rounded-md bg-[#7A1424] text-white text-[11px] font-semibold hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {accountSavedFlash ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" /> Saved for Reuse
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark className="w-3.5 h-3.5" /> Save Account Tag
+                        </>
+                      )}
+                    </button>
+                    {defaults.accountNumber14 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            showAccountTag: true,
+                            accountTagLabel: 'MEEZAN A/C',
+                            accountTagNumber: defaults.accountNumber14,
+                            accountTagTitle: defaults.accountTitle || '',
+                          })
+                        }
+                        className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+                        title="Fill from Form Merge default account"
+                      >
+                        Use Default
+                      </button>
+                    )}
+                  </div>
+
+                  {savedAccountTags.length > 0 && (
+                    <div className="space-y-1.5 pt-1 border-t border-slate-100">
+                      <div className="text-[11px] font-semibold text-slate-500">
+                        Saved Accounts ({savedAccountTags.length})
+                      </div>
+                      <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                        {savedAccountTags.map((tag) => {
+                          const isActive =
+                            Boolean(labelOptions.showAccountTag) &&
+                            (labelOptions.accountTagNumber ?? '').trim() === tag.accountNumber.trim();
+                          return (
+                            <div
+                              key={tag.id}
+                              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border text-xs transition-colors ${
+                                isActive
+                                  ? 'border-[#7A1424] bg-[#FDF8F8]'
+                                  : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => handleApplySavedAccount(tag)}
+                                className="flex-1 min-w-0 text-left cursor-pointer"
+                                title="Click to apply to tag"
+                              >
+                                <div className="flex items-center gap-1.5 leading-tight">
+                                  <span className="text-[10px] font-bold uppercase text-[#7A1424] shrink-0">
+                                    {tag.label}
+                                  </span>
+                                  <span className="font-mono text-[11px] font-semibold text-[#141B4D] truncate">
+                                    {tag.accountNumber}
+                                  </span>
+                                </div>
+                                {tag.accountTitle && (
+                                  <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                                    {tag.accountTitle}
+                                  </div>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSavedAccount(tag.id)}
+                                aria-label={`Delete saved account ${tag.accountNumber}`}
+                                className="p-1 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                                title="Remove saved account"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <hr className="border-slate-200" />

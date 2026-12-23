@@ -28,6 +28,7 @@ import {
   PostalRecipient,
   PrintOptions,
   RemittanceRecord,
+  SavedAccountTag,
   SavedArchiveBatch,
   WorkspaceTab,
 } from './types';
@@ -46,6 +47,7 @@ const STORAGE_KEYS = {
   printOptions: 'remitmerge_print_options_v1',
   labelOptions: 'remitmerge_label_options_v1',
   postalRecipients: 'remitmerge_postal_recipients_v1',
+  savedAccounts: 'remitmerge_saved_accounts_v1',
   archives: 'remitmerge_archives_v1',
   customFonts: 'remitmerge_custom_fonts_v1',
 };
@@ -119,10 +121,18 @@ export default function App() {
       postalBottomMode: saved.postalBottomMode ?? 'both',
       postalBottomText: saved.postalBottomText ?? '',
       postalBottomImages: Array.isArray(saved.postalBottomImages) ? saved.postalBottomImages : [],
+      showAccountTag: saved.showAccountTag ?? false,
+      accountTagStyle: saved.accountTagStyle ?? 'ribbon',
+      accountTagLabel: saved.accountTagLabel ?? 'A/C NO.',
+      accountTagNumber: saved.accountTagNumber ?? '',
+      accountTagTitle: saved.accountTagTitle ?? '',
     };
   });
   const [postalRecipients, setPostalRecipients] = useState<PostalRecipient[]>(() =>
     loadJson(STORAGE_KEYS.postalRecipients, DEFAULT_POSTAL_RECIPIENTS)
+  );
+  const [savedAccountTags, setSavedAccountTags] = useState<SavedAccountTag[]>(() =>
+    loadJson(STORAGE_KEYS.savedAccounts, [])
   );
   const [customFonts, setCustomFonts] = useState<CustomFontAsset[]>(() =>
     loadJson(STORAGE_KEYS.customFonts, [])
@@ -194,6 +204,13 @@ export default function App() {
       /* ignore quota errors */
     }
   }, [postalRecipients]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.savedAccounts, JSON.stringify(savedAccountTags));
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [savedAccountTags]);
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.archives, JSON.stringify(archives));
@@ -571,6 +588,8 @@ export default function App() {
               onChangeLabelOptions={setLabelOptions}
               postalRecipients={postalRecipients}
               onChangePostalRecipients={setPostalRecipients}
+              savedAccountTags={savedAccountTags}
+              onChangeSavedAccountTags={setSavedAccountTags}
               customFonts={customFonts}
               onUploadCustomFont={handleUploadCustomFont}
               onDeleteCustomFont={handleDeleteCustomFont}
@@ -591,6 +610,8 @@ export default function App() {
               onChangeLabelOptions={setLabelOptions}
               postalRecipients={postalRecipients}
               onChangePostalRecipients={setPostalRecipients}
+              savedAccountTags={savedAccountTags}
+              onChangeSavedAccountTags={setSavedAccountTags}
               customFonts={customFonts}
               onUploadCustomFont={handleUploadCustomFont}
               onDeleteCustomFont={handleDeleteCustomFont}
