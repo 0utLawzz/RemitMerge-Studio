@@ -9,6 +9,7 @@ import { RecordsArchiveWorkspace } from './components/RecordsArchiveWorkspace';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import {
   BRANDEX_LOGOS,
+  BRANDEX_ORANGE_MARK,
   DEFAULT_BACK_IMAGE,
   DEFAULT_BATCH_DEFAULTS,
   DEFAULT_FIELD_PLACEMENTS,
@@ -26,6 +27,7 @@ import {
   FieldPlacement,
   LabelOptions,
   PostalRecipient,
+  PostalTagHistoryEntry,
   PrintOptions,
   RemittanceRecord,
   SavedAccountTag,
@@ -47,6 +49,7 @@ const STORAGE_KEYS = {
   printOptions: 'remitmerge_print_options_v1',
   labelOptions: 'remitmerge_label_options_v1',
   postalRecipients: 'remitmerge_postal_recipients_v1',
+  postalHistory: 'remitmerge_postal_history_v1',
   savedAccounts: 'remitmerge_saved_accounts_v1',
   archives: 'remitmerge_archives_v1',
   customFonts: 'remitmerge_custom_fonts_v1',
@@ -121,15 +124,23 @@ export default function App() {
       postalBottomMode: saved.postalBottomMode ?? 'both',
       postalBottomText: saved.postalBottomText ?? '',
       postalBottomImages: Array.isArray(saved.postalBottomImages) ? saved.postalBottomImages : [],
+      showLogoInFromField: saved.showLogoInFromField ?? true,
+      brandexLogo: saved.brandexLogo ?? 'brandex-purple-orange',
       showAccountTag: saved.showAccountTag ?? false,
       accountTagStyle: saved.accountTagStyle ?? 'ribbon',
       accountTagLabel: saved.accountTagLabel ?? 'A/C NO.',
       accountTagNumber: saved.accountTagNumber ?? '',
       accountTagTitle: saved.accountTagTitle ?? '',
+      showClientRibbon: saved.showClientRibbon ?? false,
+      clientRibbonText: saved.clientRibbonText ?? '',
+      clientRibbonColor: saved.clientRibbonColor ?? 'orange',
     };
   });
   const [postalRecipients, setPostalRecipients] = useState<PostalRecipient[]>(() =>
     loadJson(STORAGE_KEYS.postalRecipients, DEFAULT_POSTAL_RECIPIENTS)
+  );
+  const [postalHistory, setPostalHistory] = useState<PostalTagHistoryEntry[]>(() =>
+    loadJson(STORAGE_KEYS.postalHistory, [])
   );
   const [savedAccountTags, setSavedAccountTags] = useState<SavedAccountTag[]>(() =>
     loadJson(STORAGE_KEYS.savedAccounts, [])
@@ -204,6 +215,13 @@ export default function App() {
       /* ignore quota errors */
     }
   }, [postalRecipients]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.postalHistory, JSON.stringify(postalHistory));
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [postalHistory]);
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.savedAccounts, JSON.stringify(savedAccountTags));
@@ -354,6 +372,62 @@ export default function App() {
     }
   };
 
+  const savePostalTagsToHistory = (action: PostalTagHistoryEntry['action']) => {
+    const active = postalRecipients.filter((r) => r.selected);
+    const list = active.length > 0 ? active : postalRecipients;
+    if (list.length === 0) return;
+
+    const entry: PostalTagHistoryEntry = {
+      id: `phist-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      action,
+      clientLabel: (labelOptions.clientRibbonText ?? '').trim() || list[0]?.name || 'Postal Batch',
+      recipientCount: list.length,
+      recipientSummary: list
+        .map((r) => r.name || r.city || 'Recipient')
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(', '),
+      recipients: list.map((r) => ({ ...r })),
+      labelOptionsSnapshot: {
+        brandexLogo: labelOptions.brandexLogo,
+        customLogoDataUrl: labelOptions.customLogoDataUrl,
+        customLogoName: labelOptions.customLogoName,
+        showClientRibbon: Boolean(labelOptions.showClientRibbon),
+        clientRibbonText: labelOptions.clientRibbonText ?? '',
+        clientRibbonColor: labelOptions.clientRibbonColor ?? 'orange',
+        showLogoInFromField: labelOptions.showLogoInFromField ?? true,
+        showAccountTag: Boolean(labelOptions.showAccountTag),
+        accountTagStyle: labelOptions.accountTagStyle ?? 'ribbon',
+        accountTagLabel: labelOptions.accountTagLabel ?? 'A/C NO.',
+        accountTagNumber: labelOptions.accountTagNumber ?? '',
+        accountTagTitle: labelOptions.accountTagTitle ?? '',
+        showPostalBottomStrip: Boolean(labelOptions.showPostalBottomStrip),
+        postalBottomMode: labelOptions.postalBottomMode ?? 'both',
+        postalBottomText: labelOptions.postalBottomText ?? '',
+        postalBottomImages: [...(labelOptions.postalBottomImages ?? [])],
+      },
+    };
+    setPostalHistory((prev) => [entry, ...prev].slice(0, 40));
+    if (action === 'Saved') {
+      showToast(`Saved "${entry.clientLabel}" to Postal Tag History`);
+    }
+  };
+
+  const restorePostalHistoryEntry = (entry: PostalTagHistoryEntry) => {
+    setPostalRecipients(entry.recipients.map((r) => ({ ...r })));
+    setLabelOptions((prev) => ({
+      ...prev,
+      ...entry.labelOptionsSnapshot,
+    }));
+    showToast(`Restored "${entry.clientLabel}" from history`);
+  };
+
+  const deletePostalHistoryEntry = (id: string) => {
+    setPostalHistory((prev) => prev.filter((item) => item.id !== id));
+    showToast('Removed entry from Postal Tag History');
+  };
+
   const handleExportLabelsPdf = async (modeOverride?: 'postal' | 'bank-slip') => {
     try {
       setIsExporting(true);
@@ -376,6 +450,8 @@ export default function App() {
       downloadBytesAsFile(pdfBytes, filename);
       if (targetMode === 'bank-slip') {
         saveBatchToArchive('Dispatched');
+      } else {
+        savePostalTagsToHistory('Exported');
       }
       showToast(`Exported ${items.length} Half-A4 tags to ${filename}`);
     } catch (err) {
@@ -396,6 +472,8 @@ export default function App() {
     setPrintTarget('labels');
     if (targetMode === 'bank-slip') {
       saveBatchToArchive('Dispatched');
+    } else {
+      savePostalTagsToHistory('Printed');
     }
     setTimeout(() => window.print(), 80);
   };
@@ -406,7 +484,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setActiveTab('merge')}
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#6A1ED8] text-white hover:bg-[#5212B5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           Open Form Merge
         </button>
@@ -418,7 +496,7 @@ export default function App() {
           type="button"
           disabled={labelItems.length === 0 || isExporting}
           onClick={() => handleExportLabelsPdf('postal')}
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#141B4D] text-white hover:bg-[#1E2A6E] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#270A54] text-white hover:bg-[#5212B5] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           Export Tags PDF
         </button>
@@ -430,7 +508,7 @@ export default function App() {
           type="button"
           disabled={labelItems.length === 0 || isExporting}
           onClick={() => handleExportLabelsPdf('bank-slip')}
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#6A1ED8] text-white hover:bg-[#5212B5] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           Export Slips PDF
         </button>
@@ -441,7 +519,7 @@ export default function App() {
         type="button"
         disabled={selectedRecords.length === 0 || isExporting}
         onClick={handleExportFormsPdf}
-        className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#6A1ED8] text-white hover:bg-[#5212B5] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         Export Archive PDF
       </button>
@@ -450,9 +528,9 @@ export default function App() {
 
   return (
     <>
-      <div className="no-print min-h-screen flex flex-col bg-[#FAF8F7] text-slate-900">
+      <div className="no-print min-h-screen flex flex-col bg-[#F7F5FB] text-slate-900">
         {/* Top Bar Contract: Brand wordmark — single-line nav links (Postal Tags separated) — 1 primary CTA */}
-        <header className="sticky top-0 z-30 bg-white border-b border-[#C59B38]/35 px-6 py-3">
+        <header className="sticky top-0 z-30 bg-white border-b border-[#FB5902]/35 px-6 py-3">
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-8">
             <a
               href="#welcome"
@@ -460,15 +538,20 @@ export default function App() {
                 e.preventDefault();
                 setActiveTab('welcome');
               }}
-              className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#5B1020] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0"
             >
               <img
-                src={BRANDEX_LOGOS['round-badge'].src}
-                alt="Brandex Law Associates"
+                src={BRANDEX_ORANGE_MARK}
+                alt="Brandex"
                 referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full object-cover border border-[#C59B38]/60 shrink-0"
+                className="w-8 h-8 object-contain shrink-0"
               />
-              <span>Brandex Studio</span>
+              <img
+                src={BRANDEX_LOGOS['brandex-purple-orange'].src}
+                alt="Brandex Studio"
+                referrerPolicy="no-referrer"
+                className="h-6 object-contain hidden sm:block shrink-0"
+              />
             </a>
 
             <nav className="flex items-center gap-5 overflow-x-auto text-sm font-medium">
@@ -489,8 +572,8 @@ export default function App() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'border-[#7A1424] text-[#5B1020] font-semibold'
-                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-[#C59B38]/50'
+                        ? 'border-[#6A1ED8] text-[#6A1ED8] font-semibold'
+                        : 'border-transparent text-slate-600 hover:text-[#270A54] hover:border-[#FB5902]/50'
                     }`}
                   >
                     {tab.label}
@@ -498,15 +581,15 @@ export default function App() {
                 );
               })}
 
-              <span className="h-4 w-px bg-[#C59B38]/40 shrink-0" aria-hidden="true" />
+              <span className="h-4 w-px bg-[#6A1ED8]/25 shrink-0" aria-hidden="true" />
 
               <button
                 type="button"
                 onClick={() => setActiveTab('postal')}
                 className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'postal'
-                    ? 'border-[#141B4D] text-[#141B4D] font-semibold'
-                    : 'border-transparent text-slate-600 hover:text-[#141B4D] hover:border-[#141B4D]/40'
+                    ? 'border-[#FB5902] text-[#FB5902] font-semibold'
+                    : 'border-transparent text-slate-600 hover:text-[#FB5902] hover:border-[#FB5902]/40'
                 }`}
               >
                 Postal Tags
@@ -526,6 +609,7 @@ export default function App() {
               archiveCount={archives.length}
               postalCount={postalRecipients.length}
               activePostalCount={activePostalCount}
+              postalHistoryCount={postalHistory.length}
               customFonts={customFonts}
               onNavigate={setActiveTab}
               onUploadCustomFont={(file) => handleUploadCustomFont(file)}
@@ -588,6 +672,10 @@ export default function App() {
               onChangeLabelOptions={setLabelOptions}
               postalRecipients={postalRecipients}
               onChangePostalRecipients={setPostalRecipients}
+              postalHistory={postalHistory}
+              onSavePostalHistory={() => savePostalTagsToHistory('Saved')}
+              onRestorePostalHistory={restorePostalHistoryEntry}
+              onDeletePostalHistory={deletePostalHistoryEntry}
               savedAccountTags={savedAccountTags}
               onChangeSavedAccountTags={setSavedAccountTags}
               customFonts={customFonts}
@@ -610,6 +698,10 @@ export default function App() {
               onChangeLabelOptions={setLabelOptions}
               postalRecipients={postalRecipients}
               onChangePostalRecipients={setPostalRecipients}
+              postalHistory={postalHistory}
+              onSavePostalHistory={() => savePostalTagsToHistory('Saved')}
+              onRestorePostalHistory={restorePostalHistoryEntry}
+              onDeletePostalHistory={deletePostalHistoryEntry}
               savedAccountTags={savedAccountTags}
               onChangeSavedAccountTags={setSavedAccountTags}
               customFonts={customFonts}

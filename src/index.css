@@ -6,12 +6,19 @@
     --font-serif: 'Playfair Display', Georgia, serif;
     --font-sans: 'DM Sans', system-ui, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --brand-purple: #6a1ed8;
+    --brand-purple-dark: #5212b5;
+    --brand-purple-deep: #270a54;
+    --brand-purple-soft: #f4eefd;
+    --brand-orange: #fb5902;
+    --brand-orange-dark: #d94a00;
+    --brand-orange-soft: #fff3ec;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #faf8f7;
-    color: #0f172a;
+    background-color: #f7f5fb;
+    color: #18102a;
   }
 
   h1, h2, h3, .font-display {

@@ -11,6 +11,13 @@ interface HalfA4LabelCardProps {
   customFont?: CustomFontAsset | null;
 }
 
+const RIBBON_PALETTES = {
+  purple: { fill: '#6A1ED8', dark: '#4A0EA3', fold: '#340875', text: '#FFFFFF' },
+  orange: { fill: '#FB5902', dark: '#C94400', fold: '#8F2F00', text: '#FFFFFF' },
+  red: { fill: '#E31E24', dark: '#A80D12', fold: '#75070B', text: '#FFFFFF' },
+  gold: { fill: '#E6B74E', dark: '#B88422', fold: '#855D12', text: '#270A54' },
+} as const;
+
 export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
   item,
   options,
@@ -23,7 +30,8 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
     const logoSrc =
       options.customLogoDataUrl ||
       BRANDEX_LOGOS[options.brandexLogo]?.src ||
-      BRANDEX_LOGOS['modern-horizontal'].src;
+      BRANDEX_LOGOS['brandex-purple-orange'].src;
+    const showLogoInFrom = options.showLogoInFromField ?? true;
     const isLongName = (item.recipientName || '').length > 22;
     const baseNamePt = options.postalNameSizePt ?? 20;
     const namePt = Number(((isLongName ? baseNamePt * 0.78 : baseNamePt) * scale).toFixed(1));
@@ -49,6 +57,10 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
     const showAccountLabel = hasAccount && accountStyle === 'label';
     const showAccountRibbon = hasAccount && accountStyle === 'ribbon';
 
+    const clientRibbonText = (options.clientRibbonText ?? '').trim();
+    const showClientRibbon = Boolean(options.showClientRibbon) && Boolean(clientRibbonText);
+    const ribbonColors = RIBBON_PALETTES[options.clientRibbonColor ?? 'orange'];
+
     return (
       <div
         className="bg-white relative box-border flex flex-col justify-between"
@@ -58,19 +70,61 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
           padding: '10mm 12mm',
         }}
       >
-        <div className="w-full h-full border-[2.4pt] border-[#5B1020] flex flex-col overflow-hidden bg-white">
+        {/* Optional Folded Pointed Bookmark Ribbon for Client Name / Code */}
+        {showClientRibbon && (
+          <div
+            className="absolute z-20 flex items-center pointer-events-none"
+            style={{
+              left: '8.5mm',
+              top: '6mm',
+              height: '9mm',
+            }}
+          >
+            {/* Folded wrap shadow behind frame edge */}
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: '0.8mm',
+                width: '3.5mm',
+                height: '8.6mm',
+                backgroundColor: ribbonColors.fold,
+                borderRadius: '1.8mm 0 0 1.8mm',
+              }}
+            />
+            <div
+              className="relative flex items-center pl-4 pr-6 h-full shadow-sm"
+              style={{
+                background: `linear-gradient(90deg, ${ribbonColors.fill} 0%, ${ribbonColors.dark} 100%)`,
+                clipPath: 'polygon(0 0, calc(100% - 4.5mm) 0, 100% 50%, calc(100% - 4.5mm) 100%, 0 100%)',
+                minWidth: '42mm',
+                maxWidth: '96mm',
+                borderRadius: '1mm 0 0 1mm',
+              }}
+            >
+              <span
+                style={{ fontFamily: cssFontFamily, color: ribbonColors.text }}
+                className="text-[8.5pt] font-extrabold uppercase tracking-wider truncate"
+              >
+                {clientRibbonText}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="w-full h-full border-[2.4pt] border-[#6A1ED8] flex flex-col overflow-hidden bg-white">
           {/* Row 1: TO | FROM */}
           <div
-            className="grid grid-cols-12 border-b-[2pt] border-[#5B1020] shrink-0"
-            style={{ height: '11mm' }}
+            className="grid grid-cols-12 border-b-[2pt] border-[#6A1ED8] shrink-0 bg-[#F4EEFD]"
+            style={{ height: '10.5mm' }}
           >
-            <div className="col-span-7 border-r-[2pt] border-[#5B1020] flex items-center justify-center">
-              <span className="font-display font-bold text-[12.5pt] tracking-wide text-[#5B1020]">
+            <div className="col-span-7 border-r-[2pt] border-[#6A1ED8] flex items-center justify-center">
+              <span className="font-display font-extrabold text-[12pt] tracking-widest text-[#6A1ED8]">
                 TO
               </span>
             </div>
             <div className="col-span-5 flex items-center justify-center">
-              <span className="font-display font-bold text-[12.5pt] tracking-wide text-[#5B1020]">
+              <span className="font-display font-extrabold text-[12pt] tracking-widest text-[#FB5902]">
                 FROM
               </span>
             </div>
@@ -78,13 +132,13 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
 
           {/* Row 2: Recipient Name | Brandex Logo */}
           <div
-            className="grid grid-cols-12 border-b-[2pt] border-[#5B1020] shrink-0"
-            style={{ height: '28mm' }}
+            className="grid grid-cols-12 border-b-[2pt] border-[#6A1ED8] shrink-0"
+            style={{ height: '26mm' }}
           >
-            <div className="col-span-7 border-r-[2pt] border-[#5B1020] px-4 flex items-center">
+            <div className="col-span-7 border-r-[2pt] border-[#6A1ED8] px-4 flex items-center">
               <div
                 style={{ fontFamily: cssFontFamily, fontSize: `${namePt}pt` }}
-                className="font-extrabold uppercase tracking-tight text-[#141B4D] leading-tight line-clamp-2 break-words"
+                className="font-extrabold uppercase tracking-tight text-[#270A54] leading-tight line-clamp-2 break-words"
               >
                 {item.recipientName || 'RECIPIENT NAME'}
               </div>
@@ -92,57 +146,67 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
             <div className="col-span-5 p-2 flex items-center justify-center bg-white overflow-hidden">
               <img
                 src={logoSrc}
-                alt={options.customLogoName || 'Brandex Law Associates'}
+                alt={options.customLogoName || 'Brandex'}
                 referrerPolicy="no-referrer"
                 className="max-h-full max-w-full object-contain"
               />
             </div>
           </div>
 
-          {/* Row 3: Recipient Address + Red City | Sender Address */}
-          <div className="grid grid-cols-12 border-b-[2pt] border-[#5B1020] flex-1 min-h-0">
-            <div className="col-span-7 border-r-[2pt] border-[#5B1020] bg-[#FDF0F0] px-4 py-3 flex flex-col justify-center overflow-hidden">
+          {/* Row 3: Recipient Address + Vibrant Orange City | Sender Logo + Address */}
+          <div className="grid grid-cols-12 border-b-[2pt] border-[#6A1ED8] flex-1 min-h-0">
+            <div className="col-span-7 border-r-[2pt] border-[#6A1ED8] bg-[#F4EEFD] px-4 py-2.5 flex flex-col justify-center overflow-hidden">
               <div
                 style={{ fontFamily: cssFontFamily, fontSize: `${addressPt}pt` }}
-                className="font-bold text-[#5B1020] leading-[1.32] whitespace-pre-line break-words"
+                className="font-bold text-[#270A54] leading-[1.3] whitespace-pre-line break-words"
               >
                 {item.recipientAddress || 'Recipient Street / Office Address'}
               </div>
               {item.recipientCity && (
                 <div
                   style={{ fontFamily: cssFontFamily, fontSize: `${cityPt}pt` }}
-                  className="mt-1 font-extrabold leading-none text-[#CC1D24] tracking-tight"
+                  className="mt-1 font-extrabold leading-none text-[#FB5902] tracking-tight"
                 >
                   {item.recipientCity}
                 </div>
               )}
             </div>
-            <div className="col-span-5 bg-white px-4 py-2.5 flex flex-col items-center justify-center text-center overflow-hidden gap-2">
+            <div className="col-span-5 bg-white px-3.5 py-2 flex flex-col items-center justify-center text-center overflow-hidden gap-1.5">
+              {showLogoInFrom && (
+                <div className="flex items-center justify-center h-[8mm] w-full shrink-0">
+                  <img
+                    src={logoSrc}
+                    alt="FROM Logo"
+                    referrerPolicy="no-referrer"
+                    className="max-h-full max-w-[44mm] object-contain"
+                  />
+                </div>
+              )}
               <div
                 style={{ fontFamily: cssFontFamily, fontSize: `${senderPt}pt` }}
-                className="font-bold uppercase text-[#5B1020] leading-[1.32] whitespace-pre-line break-words"
+                className="font-bold uppercase text-[#270A54] leading-[1.28] whitespace-pre-line break-words"
               >
                 {item.senderAddress}
               </div>
               {showAccountLabel && (
-                <div className="w-full max-w-[66mm] rounded border border-[#C59B38] bg-[#FDF8F8] px-2.5 py-1.5 text-left border-l-[3pt] border-l-[#7A1424] shrink-0 overflow-hidden">
+                <div className="w-full max-w-[66mm] rounded border border-[#FB5902] bg-[#FFF3EC] px-2.5 py-1 text-left border-l-[3pt] border-l-[#6A1ED8] shrink-0 overflow-hidden">
                   <div className="flex items-center justify-between gap-2 leading-none">
-                    <span className="text-[6.2pt] font-bold uppercase tracking-wider text-[#7A1424] truncate">
+                    <span className="text-[6pt] font-extrabold uppercase tracking-wider text-[#6A1ED8] truncate">
                       {accountLabel}
                     </span>
                     {accountTitle && (
-                      <span className="text-[6pt] font-semibold text-slate-600 truncate max-w-[34mm]">
+                      <span className="text-[5.8pt] font-semibold text-slate-600 truncate max-w-[34mm]">
                         {accountTitle}
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 font-mono text-[8.8pt] font-bold text-[#141B4D] tabular-nums tracking-tight truncate">
+                  <div className="mt-0.5 font-mono text-[8.5pt] font-bold text-[#270A54] tabular-nums tracking-tight truncate">
                     {accountNumber}
                   </div>
                 </div>
               )}
               {options.showPostalRefBadge && (item.serialRefs.length > 0 || item.chequeNos.length > 0) && (
-                <div className="font-mono text-[7.5pt] font-semibold text-slate-500">
+                <div className="font-mono text-[7.2pt] font-semibold text-slate-500">
                   {item.serialRefs.length > 0 ? `S# ${item.serialRefs.join(', ')}` : ''}
                   {item.chequeNos.length > 0 ? ` · ${item.chequeNos.join(', ')}` : ''}
                 </div>
@@ -152,34 +216,34 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
 
           {/* Row 4: Phone Numbers */}
           <div
-            className={`grid grid-cols-12 shrink-0 ${showAccountRibbon || showBottom ? 'border-b-[2pt] border-[#5B1020]' : ''}`}
-            style={{ height: '19mm' }}
+            className={`grid grid-cols-12 shrink-0 ${showAccountRibbon || showBottom ? 'border-b-[2pt] border-[#6A1ED8]' : ''}`}
+            style={{ height: '17mm' }}
           >
-            <div className="col-span-7 border-r-[2pt] border-[#5B1020] grid grid-cols-12">
-              <div className="col-span-3 border-r-[2pt] border-[#5B1020] flex items-center justify-center">
-                <div className="w-10 h-10 rounded-full border-[2pt] border-slate-900 flex items-center justify-center text-slate-900">
-                  <Phone className="w-5 h-5 fill-slate-900" />
+            <div className="col-span-7 border-r-[2pt] border-[#6A1ED8] grid grid-cols-12">
+              <div className="col-span-3 border-r-[2pt] border-[#6A1ED8] bg-[#FFF3EC] flex items-center justify-center">
+                <div className="w-9 h-9 rounded-full border-[2pt] border-[#FB5902] flex items-center justify-center text-[#FB5902]">
+                  <Phone className="w-4 h-4 fill-[#FB5902]" />
                 </div>
               </div>
               <div className="col-span-9 px-3 flex items-center justify-center">
                 <span
                   style={{ fontFamily: cssFontFamily, fontSize: `${phonePt}pt` }}
-                  className="font-bold tracking-wide text-[#5B1020] tabular-nums"
+                  className="font-bold tracking-wide text-[#270A54] tabular-nums"
                 >
                   {item.recipientPhone || '-'}
                 </span>
               </div>
             </div>
             <div className="col-span-5 grid grid-cols-12">
-              <div className="col-span-4 border-r-[2pt] border-[#5B1020] flex items-center justify-center">
-                <div className="w-10 h-10 rounded-full border-[2pt] border-slate-900 flex items-center justify-center text-slate-900">
-                  <Phone className="w-5 h-5 fill-slate-900" />
+              <div className="col-span-4 border-r-[2pt] border-[#6A1ED8] bg-[#F4EEFD] flex items-center justify-center">
+                <div className="w-9 h-9 rounded-full border-[2pt] border-[#6A1ED8] flex items-center justify-center text-[#6A1ED8]">
+                  <Phone className="w-4 h-4 fill-[#6A1ED8]" />
                 </div>
               </div>
               <div className="col-span-8 px-2 flex items-center justify-center">
                 <span
                   style={{ fontFamily: cssFontFamily, fontSize: `${senderPhonePt}pt` }}
-                  className="font-bold tracking-wide text-[#5B1020] tabular-nums"
+                  className="font-bold tracking-wide text-[#270A54] tabular-nums"
                 >
                   {item.senderPhone || '-'}
                 </span>
@@ -190,12 +254,12 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
           {/* Optional Account Number Ribbon (Fixed 8.5mm full-width band) */}
           {showAccountRibbon && (
             <div
-              className={`shrink-0 bg-[#7A1424] text-white px-4 flex items-center justify-center gap-2.5 overflow-hidden border-t-[1pt] border-t-[#C59B38] ${
-                showBottom ? 'border-b-[1.5pt] border-b-[#C59B38]' : ''
+              className={`shrink-0 bg-[#6A1ED8] text-white px-4 flex items-center justify-center gap-2.5 overflow-hidden ${
+                showBottom ? 'border-b-[1.8pt] border-b-[#FB5902]' : ''
               }`}
               style={{ height: '8.5mm' }}
             >
-              <span className="text-[7.2pt] font-bold uppercase tracking-widest text-[#FDE68A] whitespace-nowrap shrink-0">
+              <span className="text-[7.2pt] font-extrabold uppercase tracking-widest text-[#FFBE99] whitespace-nowrap shrink-0">
                 {accountLabel}
               </span>
               <span className="font-mono text-[10.5pt] font-bold tracking-wider text-white tabular-nums whitespace-nowrap">
@@ -203,8 +267,8 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
               </span>
               {accountTitle && (
                 <>
-                  <span className="text-[#C59B38] text-[9pt] shrink-0">|</span>
-                  <span className="text-[7.5pt] font-semibold uppercase tracking-wide text-[#FDF8F8] truncate">
+                  <span className="text-[#FB5902] text-[9pt] shrink-0 font-bold">|</span>
+                  <span className="text-[7.5pt] font-semibold uppercase tracking-wide text-[#F4EEFD] truncate">
                     {accountTitle}
                   </span>
                 </>
@@ -212,19 +276,19 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
             </div>
           )}
 
-          {/* Row 5 (Optional, Fixed Height 14mm): Bottom Link / Text & Multi-Image Thumbnails */}
+          {/* Row 5 (Optional, Fixed Height 22mm): HIGH-VISIBILITY Enclosed Items List & Larger Thumbnails */}
           {showBottom && (
             <div
-              className="shrink-0 bg-[#FAF6F4] px-3 flex items-center justify-center gap-3 overflow-hidden"
-              style={{ height: '14mm' }}
+              className="shrink-0 bg-[#FFF8F4] px-3.5 py-1.5 flex items-center justify-start gap-3.5 overflow-hidden border-t-[1.5pt] border-t-[#FB5902]"
+              style={{ height: '22mm' }}
             >
               {showImages && (
-                <div className="flex items-center gap-2 shrink-0 max-w-full overflow-hidden">
+                <div className="flex items-center gap-2 shrink-0 max-w-[60%] overflow-hidden">
                   {bottomImages.map((img) => (
                     <div
                       key={img.id}
-                      className="rounded border border-[#5B1020]/25 bg-white flex items-center justify-center overflow-hidden shrink-0"
-                      style={{ width: '11mm', height: '10mm', padding: '0.6mm' }}
+                      className="rounded-md border-[1.4pt] border-[#6A1ED8]/55 bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-xs"
+                      style={{ width: '16mm', height: '16mm', padding: '0.8mm' }}
                     >
                       <img
                         src={img.dataUrl}
@@ -237,18 +301,23 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
                 </div>
               )}
               {showText && (
-                <div
-                  style={{ fontFamily: cssFontFamily }}
-                  className={`text-[8.5pt] font-bold text-[#5B1020] leading-[1.2] overflow-hidden line-clamp-2 break-words min-w-0 ${
-                    showImages ? 'text-left' : 'text-center'
-                  }`}
-                >
-                  {bottomText}
+                <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-center">
+                  <span className="text-[6.8pt] font-extrabold uppercase tracking-widest text-[#FB5902] leading-none mb-0.5">
+                    Enclosed Items
+                  </span>
+                  <div
+                    style={{ fontFamily: cssFontFamily }}
+                    className={`text-[9.8pt] font-extrabold text-[#270A54] leading-[1.22] overflow-hidden line-clamp-3 break-words ${
+                      showImages ? 'text-left' : 'text-center'
+                    }`}
+                  >
+                    {bottomText}
+                  </div>
                 </div>
               )}
               {hasBottomPlaceholder && (
-                <span className="text-[7.5pt] text-slate-400 italic truncate">
-                  Bottom strip enabled — add text or upload thumbnail images in settings
+                <span className="text-[8.5pt] text-[#6A1ED8]/70 font-medium italic truncate mx-auto">
+                  Enclosed items footer enabled — add item list text or upload larger thumbnail images
                 </span>
               )}
             </div>
@@ -269,16 +338,16 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
         fontFamily: cssFontFamily,
       }}
     >
-      <div className="w-full h-full border-[1.2pt] border-[#5B1020] flex flex-col justify-between overflow-hidden">
+      <div className="w-full h-full border-[1.2pt] border-[#270A54] flex flex-col justify-between overflow-hidden">
         {/* Header Bar */}
         <div
-          className="bg-[#7A1424] text-white px-4 flex items-center justify-between shrink-0 border-b-[1.5pt] border-[#C59B38]"
+          className="bg-[#6A1ED8] text-white px-4 flex items-center justify-between shrink-0 border-b-[1.5pt] border-[#FB5902]"
           style={{ height: '12mm' }}
         >
           <span className="font-display font-bold text-[9.5pt] tracking-wide truncate">
             {options.labelHeaderTitle}
           </span>
-          <span className="font-mono font-semibold text-[9.5pt] shrink-0 pl-3 text-[#FDE68A]">
+          <span className="font-mono font-semibold text-[9.5pt] shrink-0 pl-3 text-[#FFBE99]">
             {item.titleTag}
           </span>
         </div>
@@ -293,7 +362,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
               <div className="mt-1 text-[10.5pt] font-bold text-slate-900 leading-tight">
                 Meezan Bank Limited
               </div>
-              <div className="mt-0.5 text-[12.5pt] font-bold text-[#7A1424] leading-tight truncate">
+              <div className="mt-0.5 text-[12.5pt] font-bold text-[#6A1ED8] leading-tight truncate">
                 {item.branch}
               </div>
               <div className="mt-1 text-[8.5pt] text-slate-800 truncate">
@@ -331,7 +400,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
 
         {/* Instrument & Amount Band */}
         <div
-          className="bg-[#FDF8F8] border-b border-slate-300 px-3.5 py-2.5 flex flex-col justify-between"
+          className="bg-[#F7F5FB] border-b border-slate-300 px-3.5 py-2.5 flex flex-col justify-between"
           style={{ height: '38mm' }}
         >
           <div className="grid grid-cols-12 gap-3">
@@ -355,7 +424,7 @@ export const HalfA4LabelCard: React.FC<HalfA4LabelCardProps> = ({
               <div className="text-[7.2pt] font-bold tracking-wide text-slate-500 uppercase">
                 Amount
               </div>
-              <div className="mt-0.5 font-mono font-bold text-[12pt] text-[#7A1424] truncate">
+              <div className="mt-0.5 font-mono font-bold text-[12pt] text-[#6A1ED8] truncate">
                 {item.totalAmountFormatted}
               </div>
             </div>

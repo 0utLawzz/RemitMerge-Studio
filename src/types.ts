@@ -1,6 +1,16 @@
 export type WorkspaceTab = 'welcome' | 'data' | 'merge' | 'slips' | 'records' | 'postal';
 
-export type FontFamilyOption = 'helvetica' | 'times' | 'courier' | 'custom';
+export type FontFamilyOption =
+  | 'helvetica'
+  | 'times'
+  | 'courier'
+  | 'square'
+  | 'chakra'
+  | 'oswald'
+  | 'montserrat'
+  | 'cinzel'
+  | 'space'
+  | 'custom';
 
 export interface CustomFontAsset {
   id: string;
@@ -102,6 +112,7 @@ export interface PrintOptions {
 }
 
 export type BrandexLogoKey =
+  | 'brandex-purple-orange'
   | 'modern-horizontal'
   | 'column-monogram'
   | 'round-badge'
@@ -127,6 +138,7 @@ export interface PostalBottomImage {
 }
 
 export type AccountTagStyle = 'label' | 'ribbon';
+export type ClientRibbonColor = 'purple' | 'orange' | 'red' | 'gold';
 
 export interface SavedAccountTag {
   id: string;
@@ -135,12 +147,41 @@ export interface SavedAccountTag {
   accountTitle?: string;
 }
 
+export interface PostalTagHistoryEntry {
+  id: string;
+  createdAt: string;
+  action: 'Exported' | 'Printed' | 'Saved';
+  clientLabel: string;
+  recipientCount: number;
+  recipientSummary: string;
+  recipients: PostalRecipient[];
+  labelOptionsSnapshot: {
+    brandexLogo: BrandexLogoKey;
+    customLogoDataUrl: string | null;
+    customLogoName: string | null;
+    showClientRibbon: boolean;
+    clientRibbonText: string;
+    clientRibbonColor: ClientRibbonColor;
+    showLogoInFromField: boolean;
+    showAccountTag: boolean;
+    accountTagStyle: AccountTagStyle;
+    accountTagLabel: string;
+    accountTagNumber: string;
+    accountTagTitle: string;
+    showPostalBottomStrip: boolean;
+    postalBottomMode: PostalBottomStripMode;
+    postalBottomText: string;
+    postalBottomImages: PostalBottomImage[];
+  };
+}
+
 export interface LabelOptions {
   labelStyle: LabelStyle;
   postalSource: 'records' | 'custom';
   brandexLogo: BrandexLogoKey;
   customLogoDataUrl: string | null;
   customLogoName: string | null;
+  showLogoInFromField: boolean;
   layoutMode: 'two-up-a4' | 'single-half-a4';
   groupingMode: 'per-record' | 'by-cheque';
   showCutLine: boolean;
@@ -168,6 +209,9 @@ export interface LabelOptions {
   accountTagLabel: string;
   accountTagNumber: string;
   accountTagTitle: string;
+  showClientRibbon: boolean;
+  clientRibbonText: string;
+  clientRibbonColor: ClientRibbonColor;
 }
 
 export interface CustomBackgroundConfig {

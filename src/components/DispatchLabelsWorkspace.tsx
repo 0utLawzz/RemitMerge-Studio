@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   FileDown,
+  History,
   ImagePlus,
   Plus,
   Printer,
@@ -23,11 +24,13 @@ import {
   AccountTagStyle,
   BatchDefaults,
   BrandexLogoKey,
+  ClientRibbonColor,
   CustomFontAsset,
   LabelOptions,
   PostalBottomImage,
   PostalBottomStripMode,
   PostalRecipient,
+  PostalTagHistoryEntry,
   RemittanceRecord,
   SavedAccountTag,
 } from '../types';
@@ -44,6 +47,10 @@ interface DispatchLabelsWorkspaceProps {
   onChangeLabelOptions: (options: LabelOptions) => void;
   postalRecipients: PostalRecipient[];
   onChangePostalRecipients: (recipients: PostalRecipient[]) => void;
+  postalHistory: PostalTagHistoryEntry[];
+  onSavePostalHistory: () => void;
+  onRestorePostalHistory: (entry: PostalTagHistoryEntry) => void;
+  onDeletePostalHistory: (id: string) => void;
   savedAccountTags: SavedAccountTag[];
   onChangeSavedAccountTags: (tags: SavedAccountTag[]) => void;
   customFonts: CustomFontAsset[];
@@ -66,6 +73,10 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
   onChangeLabelOptions,
   postalRecipients,
   onChangePostalRecipients,
+  postalHistory,
+  onSavePostalHistory,
+  onRestorePostalHistory,
+  onDeletePostalHistory,
   savedAccountTags,
   onChangeSavedAccountTags,
   customFonts,
@@ -291,13 +302,13 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#7A1424] mb-1.5 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#6A1ED8] mb-1.5 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               {mode === 'postal' ? 'Back to Welcome' : 'Back to Form Merge'}
             </button>
           )}
-          <h1 className="font-serif-brand text-2xl font-bold tracking-tight text-[#2B0A12]">
+          <h1 className="font-serif-brand text-2xl font-bold tracking-tight text-[#270A54]">
             {mode === 'postal' ? 'Postal Mail Tags' : 'Bank Remittance Dispatch Slips'}
           </h1>
           <p className="mt-0.5 text-xs text-slate-600">
@@ -446,11 +457,86 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
           <div className="p-5 space-y-5 max-h-[calc(100vh-310px)] overflow-y-auto">
             {mode === 'postal' ? (
               <>
-                {/* Fixed-Height Bottom Link / Note & Multiple Thumbnail Images (always visible at top) */}
-                <div className="space-y-3 p-3.5 rounded-xl border border-[#7A1424]/25 bg-[#FDF8F8]">
+                {/* Folded Pointed Ribbon for Client Name / Code */}
+                <div className="space-y-3 p-3.5 rounded-xl border border-[#FB5902]/35 bg-[#FFF8F4]">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold text-[#5B1020]">
-                      Bottom Note / Link &amp; Thumbnails
+                    <h3 className="text-xs font-semibold text-[#270A54]">
+                      Client Name / Code Ribbon
+                    </h3>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(labelOptions.showClientRibbon)}
+                        onChange={(e) =>
+                          onChangeLabelOptions({
+                            ...labelOptions,
+                            showClientRibbon: e.target.checked,
+                          })
+                        }
+                        className="accent-[#FB5902]"
+                      />
+                      Show Ribbon
+                    </label>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={labelOptions.clientRibbonText ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      onChangeLabelOptions({
+                        ...labelOptions,
+                        clientRibbonText: val,
+                        showClientRibbon: val.trim().length > 0 ? true : false,
+                      });
+                    }}
+                    placeholder="e.g. CLIENT: ABC-1042 or BRANDEX VIP"
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold uppercase text-[#270A54] focus:outline-none focus:border-[#FB5902]"
+                  />
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-slate-600">Ribbon Color</span>
+                    <div className="flex items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'orange', label: 'Orange', bg: '#FB5902' },
+                          { id: 'purple', label: 'Purple', bg: '#6A1ED8' },
+                          { id: 'red', label: 'Red', bg: '#E31E24' },
+                          { id: 'gold', label: 'Gold', bg: '#E6B74E' },
+                        ] as { id: ClientRibbonColor; label: string; bg: string }[]
+                      ).map((swatch) => {
+                        const selected = (labelOptions.clientRibbonColor ?? 'orange') === swatch.id;
+                        return (
+                          <button
+                            key={swatch.id}
+                            type="button"
+                            title={swatch.label}
+                            onClick={() =>
+                              onChangeLabelOptions({
+                                ...labelOptions,
+                                clientRibbonColor: swatch.id,
+                                showClientRibbon:
+                                  Boolean((labelOptions.clientRibbonText ?? '').trim()) ||
+                                  Boolean(labelOptions.showClientRibbon),
+                              })
+                            }
+                            style={{ backgroundColor: swatch.bg }}
+                            className={`w-6 h-6 rounded-full cursor-pointer transition-transform ${
+                              selected ? 'ring-2 ring-offset-1 ring-[#270A54] scale-105' : 'opacity-80 hover:opacity-100'
+                            }`}
+                            aria-label={`${swatch.label} ribbon color`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* High-Visibility Fixed 22mm Enclosed Items Footer */}
+                <div className="space-y-3 p-3.5 rounded-xl border border-[#6A1ED8]/30 bg-[#F4EEFD]/60">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-[#270A54]">
+                      Enclosed Items Footer (Fixed 22mm)
                     </h3>
                     <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer whitespace-nowrap">
                       <input
@@ -462,7 +548,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                             showPostalBottomStrip: e.target.checked,
                           })
                         }
-                        className="accent-[#7A1424]"
+                        className="accent-[#6A1ED8]"
                       />
                       Show on Tag
                     </label>
@@ -520,7 +606,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                           });
                         }}
                         placeholder="e.g. www.brandex.pk · Handle With Care"
-                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                   )}
@@ -550,7 +636,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                           <button
                             type="button"
                             onClick={() => bottomImagesInputRef.current?.click()}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A1424] hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6A1ED8] hover:underline cursor-pointer"
                           >
                             <ImagePlus className="w-3.5 h-3.5" /> Add Images
                           </button>
@@ -598,7 +684,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                         <button
                           type="button"
                           onClick={() => bottomImagesInputRef.current?.click()}
-                          className="w-full py-2.5 rounded-md border border-dashed border-slate-300 bg-white text-[11px] text-slate-500 hover:border-[#7A1424]/50 hover:text-[#7A1424] transition-colors cursor-pointer"
+                          className="w-full py-2.5 rounded-md border border-dashed border-slate-300 bg-white text-[11px] text-slate-500 hover:border-[#6A1ED8]/50 hover:text-[#6A1ED8] transition-colors cursor-pointer"
                         >
                           Upload one or multiple images (PNG, JPG, WebP)
                         </button>
@@ -606,15 +692,15 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                     </div>
                   )}
 
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    Fixed 14 mm height inside the Half-A4 border so overall tag size never changes.
+                  <p className="text-[11px] text-slate-600 leading-snug">
+                    Enlarged 22 mm strip with 16 mm thumbnails &amp; bold list text so enclosed items stay clearly readable on every tag.
                   </p>
                 </div>
 
                 {/* Account Number Tag (Label or Ribbon) with Save for Reuse */}
-                <div className="space-y-3 p-3.5 rounded-xl border border-[#C59B38]/45 bg-white">
+                <div className="space-y-3 p-3.5 rounded-xl border border-[#FB5902]/45 bg-white">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold text-[#5B1020]">
+                    <h3 className="text-xs font-semibold text-[#270A54]">
                       Account Number Tag
                     </h3>
                     <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer whitespace-nowrap">
@@ -627,7 +713,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                             showAccountTag: e.target.checked,
                           })
                         }
-                        className="accent-[#7A1424]"
+                        className="accent-[#6A1ED8]"
                       />
                       Show on Tag
                     </label>
@@ -654,7 +740,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                         }
                         className={`py-1 px-2 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                           (labelOptions.accountTagStyle ?? 'ribbon') === opt.id
-                            ? 'bg-white text-[#5B1020] shadow-xs font-semibold'
+                            ? 'bg-white text-[#270A54] shadow-xs font-semibold'
                             : 'text-slate-600'
                         }`}
                       >
@@ -676,7 +762,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                           })
                         }
                         placeholder="A/C NO."
-                        className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                     <label className="col-span-3 block space-y-1">
@@ -693,7 +779,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                           });
                         }}
                         placeholder="0102-0105123456"
-                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-[#141B4D] focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-[#270A54] focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                   </div>
@@ -712,7 +798,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                         })
                       }
                       placeholder="e.g. Meezan Bank · Brandex Law"
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
 
@@ -721,7 +807,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       type="button"
                       disabled={!(labelOptions.accountTagNumber ?? '').trim()}
                       onClick={handleSaveAccountTag}
-                      className="inline-flex items-center justify-center gap-1.5 flex-1 px-3 py-1.5 rounded-md bg-[#7A1424] text-white text-[11px] font-semibold hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 flex-1 px-3 py-1.5 rounded-md bg-[#6A1ED8] text-white text-[11px] font-semibold hover:bg-[#5212B5] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {accountSavedFlash ? (
                         <>
@@ -768,7 +854,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                               key={tag.id}
                               className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border text-xs transition-colors ${
                                 isActive
-                                  ? 'border-[#7A1424] bg-[#FDF8F8]'
+                                  ? 'border-[#6A1ED8] bg-[#F7F5FB]'
                                   : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
                               }`}
                             >
@@ -779,10 +865,10 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                                 title="Click to apply to tag"
                               >
                                 <div className="flex items-center gap-1.5 leading-tight">
-                                  <span className="text-[10px] font-bold uppercase text-[#7A1424] shrink-0">
+                                  <span className="text-[10px] font-bold uppercase text-[#6A1ED8] shrink-0">
                                     {tag.label}
                                   </span>
-                                  <span className="font-mono text-[11px] font-semibold text-[#141B4D] truncate">
+                                  <span className="font-mono text-[11px] font-semibold text-[#270A54] truncate">
                                     {tag.accountNumber}
                                   </span>
                                 </div>
@@ -820,7 +906,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                     <button
                       type="button"
                       onClick={() => logoInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A1424] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6A1ED8] hover:underline cursor-pointer"
                     >
                       <Upload className="w-3 h-3" /> Upload Logo
                     </button>
@@ -837,7 +923,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                   />
 
                   {labelOptions.customLogoDataUrl && (
-                    <div className="p-2 rounded-lg border border-[#7A1424] bg-[#7A1424]/5 flex items-center justify-between gap-2">
+                    <div className="p-2 rounded-lg border border-[#6A1ED8] bg-[#6A1ED8]/5 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <img
                           src={labelOptions.customLogoDataUrl}
@@ -849,7 +935,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                           <div className="text-xs font-semibold text-slate-900 truncate">
                             {labelOptions.customLogoName || 'Custom Logo'}
                           </div>
-                          <div className="text-[11px] text-[#7A1424]">Active custom logo</div>
+                          <div className="text-[11px] text-[#6A1ED8]">Active custom logo</div>
                         </div>
                       </div>
                       <button
@@ -886,7 +972,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                           }
                           className={`p-2 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-2 ${
                             active
-                              ? 'border-[#7A1424] bg-[#7A1424]/5 ring-1 ring-[#7A1424]'
+                              ? 'border-[#6A1ED8] bg-[#6A1ED8]/5 ring-1 ring-[#6A1ED8]'
                               : 'border-slate-200 hover:border-slate-300 bg-white'
                           }`}
                         >
@@ -903,6 +989,88 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       );
                     })}
                   </div>
+
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={labelOptions.showLogoInFromField ?? true}
+                      onChange={(e) =>
+                        onChangeLabelOptions({
+                          ...labelOptions,
+                          showLogoInFromField: e.target.checked,
+                        })
+                      }
+                      className="accent-[#6A1ED8]"
+                    />
+                    Also show logo inside FROM address block
+                  </label>
+                </div>
+
+                <hr className="border-slate-200" />
+
+                {/* Postal Tag History (auto-saved on Export/Print + manual Save) */}
+                <div className="space-y-2.5 p-3.5 rounded-xl border border-[#6A1ED8]/20 bg-[#F7F5FB]">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-[#270A54] inline-flex items-center gap-1.5">
+                      <History className="w-3.5 h-3.5 text-[#6A1ED8]" />
+                      Postal Tag History ({postalHistory.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={onSavePostalHistory}
+                      className="px-2.5 py-1 rounded-md bg-[#6A1ED8] text-white text-[11px] font-semibold hover:bg-[#5212B5] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Save Batch
+                    </button>
+                  </div>
+
+                  {postalHistory.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      Every exported or printed Postal Tag batch is automatically saved here for quick reload.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                      {postalHistory.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-slate-200 bg-white"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-semibold text-[#270A54] truncate">
+                                {entry.clientLabel}
+                              </span>
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#FFF3EC] text-[#D94A00] shrink-0">
+                                {entry.action}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                              {entry.recipientCount} {entry.recipientCount === 1 ? 'tag' : 'tags'} ·{' '}
+                              {entry.recipientSummary} ·{' '}
+                              {new Date(entry.createdAt).toLocaleDateString()}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onRestorePostalHistory(entry)}
+                              className="px-2 py-1 rounded border border-[#6A1ED8]/30 text-[10px] font-semibold text-[#6A1ED8] hover:bg-[#F4EEFD] cursor-pointer"
+                            >
+                              Load
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeletePostalHistory(entry.id)}
+                              aria-label={`Delete history ${entry.clientLabel}`}
+                              className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <hr className="border-slate-200" />
@@ -917,7 +1085,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                     <button
                       type="button"
                       onClick={resetPostalTypography}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-[#7A1424] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-[#6A1ED8] cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" /> Reset Sizes
                     </button>
@@ -958,7 +1126,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                           postalFontScale: Number(e.target.value),
                         })
                       }
-                      className="w-full accent-[#7A1424] cursor-pointer"
+                      className="w-full accent-[#6A1ED8] cursor-pointer"
                     />
                   </label>
 
@@ -982,7 +1150,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                             postalNameSizePt: Number(e.target.value),
                           })
                         }
-                        className="w-full accent-[#141B4D] cursor-pointer"
+                        className="w-full accent-[#270A54] cursor-pointer"
                       />
                     </label>
                     <label className="block space-y-0.5">
@@ -1026,7 +1194,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                             postalAddressSizePt: Number(e.target.value),
                           })
                         }
-                        className="w-full accent-[#7A1424] cursor-pointer"
+                        className="w-full accent-[#6A1ED8] cursor-pointer"
                       />
                     </label>
                     <label className="block space-y-0.5">
@@ -1048,7 +1216,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                             postalSenderSizePt: Number(e.target.value),
                           })
                         }
-                        className="w-full accent-[#7A1424] cursor-pointer"
+                        className="w-full accent-[#6A1ED8] cursor-pointer"
                       />
                     </label>
                     <label className="block space-y-0.5 col-span-2">
@@ -1070,7 +1238,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                             postalPhoneSizePt: Number(e.target.value),
                           })
                         }
-                        className="w-full accent-[#7A1424] cursor-pointer"
+                        className="w-full accent-[#6A1ED8] cursor-pointer"
                       />
                     </label>
                   </div>
@@ -1089,7 +1257,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                     <button
                       type="button"
                       onClick={addPostalRecipient}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#7A1424] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#6A1ED8] hover:underline cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Tag
                     </button>
@@ -1103,7 +1271,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       onChange={(e) => setRecipientSearch(e.target.value)}
                       placeholder="Filter by name, address, city, or phone..."
                       aria-label="Filter postal recipients"
-                      className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-7 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-7 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#6A1ED8]"
                     />
                     {recipientSearch && (
                       <button
@@ -1125,7 +1293,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       <button
                         type="button"
                         onClick={() => setRecipientSearch('')}
-                        className="text-xs font-medium text-[#7A1424] hover:underline cursor-pointer"
+                        className="text-xs font-medium text-[#6A1ED8] hover:underline cursor-pointer"
                       >
                         Clear search
                       </button>
@@ -1145,7 +1313,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                                 onChange={(e) =>
                                   updatePostalRecipient(rec.id, { selected: e.target.checked })
                                 }
-                                className="accent-[#7A1424]"
+                                className="accent-[#6A1ED8]"
                               />
                               Tag #{idx + 1}
                             </label>
@@ -1165,7 +1333,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                             value={rec.name}
                             onChange={(e) => updatePostalRecipient(rec.id, { name: e.target.value })}
                             placeholder="Recipient Name (e.g. ATA UR REHMAN)"
-                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-[#7A1424]"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-[#6A1ED8]"
                           />
                           <textarea
                             rows={2}
@@ -1174,7 +1342,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                               updatePostalRecipient(rec.id, { address: e.target.value })
                             }
                             placeholder="Street / Office Address"
-                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#6A1ED8]"
                           />
                           <div className="grid grid-cols-2 gap-2">
                             <input
@@ -1184,7 +1352,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                                 updatePostalRecipient(rec.id, { city: e.target.value })
                               }
                               placeholder="City (e.g. Gujranwala)"
-                              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 focus:outline-none focus:border-[#7A1424]"
+                              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 focus:outline-none focus:border-[#6A1ED8]"
                             />
                             <input
                               type="text"
@@ -1193,7 +1361,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                                 updatePostalRecipient(rec.id, { phone: e.target.value })
                               }
                               placeholder="Phone (03xx-xxxxxxx)"
-                              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#7A1424]"
+                              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#6A1ED8]"
                             />
                           </div>
                         </div>
@@ -1216,7 +1384,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       onChange={(e) =>
                         onChangeDefaults({ ...defaults, senderAddress: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1227,7 +1395,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       onChange={(e) =>
                         onChangeDefaults({ ...defaults, senderPhone: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                 </div>
@@ -1298,7 +1466,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       onChange={(e) =>
                         onChangeLabelOptions({ ...labelOptions, labelHeaderTitle: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1311,7 +1479,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       onChange={(e) =>
                         onChangeDefaults({ ...defaults, senderOfficeName: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1322,7 +1490,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       onChange={(e) =>
                         onChangeDefaults({ ...defaults, senderAddress: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1334,7 +1502,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                         onChange={(e) =>
                           onChangeDefaults({ ...defaults, senderPhone: e.target.value })
                         }
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -1345,7 +1513,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                         onChange={(e) =>
                           onChangeDefaults({ ...defaults, dispatchAttention: e.target.value })
                         }
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                   </div>
@@ -1358,7 +1526,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                         onChangeDefaults({ ...defaults, dispatchRemarks: e.target.value })
                       }
                       placeholder="Handle with care · Official Remittance Instruments Enclosed"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1370,7 +1538,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                         onChangeLabelOptions({ ...labelOptions, customFooterNote: e.target.value })
                       }
                       placeholder="Please verify enclosed cheque & serial reference upon receipt."
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                 </div>
@@ -1388,7 +1556,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                   onChange={(e) =>
                     onChangeLabelOptions({ ...labelOptions, showCutLine: e.target.checked })
                   }
-                  className="accent-[#7A1424]"
+                  className="accent-[#6A1ED8]"
                 />
                 Show center cut line (for 2-up A4 sheets)
               </label>
@@ -1401,7 +1569,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                       onChange={(e) =>
                         onChangeLabelOptions({ ...labelOptions, showAmountWords: e.target.checked })
                       }
-                      className="accent-[#7A1424]"
+                      className="accent-[#6A1ED8]"
                     />
                     Include Amount in Words
                   </label>
@@ -1415,7 +1583,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                           showEnclosureChecklist: e.target.checked,
                         })
                       }
-                      className="accent-[#7A1424]"
+                      className="accent-[#6A1ED8]"
                     />
                     Include Enclosures Checklist
                   </label>
@@ -1437,7 +1605,7 @@ export const DispatchLabelsWorkspace: React.FC<DispatchLabelsWorkspaceProps> = (
                 type="button"
                 disabled={labelItems.length === 0 || isExporting}
                 onClick={onExportLabelsPdf}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-[#6A1ED8] text-white hover:bg-[#5212B5] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
               >
                 {isExporting ? (
                   <Download className="w-4 h-4 animate-bounce" />

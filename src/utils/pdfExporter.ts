@@ -371,12 +371,12 @@ function drawPostalTagHalfA4Slot(
   const yFromTop = (localMm: number) => pageHeightPt - (slotTopMm + localMm) * MM_TO_PT;
   const xFromLeft = (mm: number) => mm * MM_TO_PT;
 
-  const burgundy = rgb(0.357, 0.063, 0.125); // #5B1020
-  const navy = rgb(0.078, 0.106, 0.302); // #141B4D
-  const vividRed = rgb(0.8, 0.114, 0.141); // #CC1D24
-  const blush = rgb(0.992, 0.941, 0.941); // #FDF0F0
-  const stripBg = rgb(0.98, 0.965, 0.957); // #FAF6F4
-  const black = rgb(0.06, 0.08, 0.12);
+  const burgundy = rgb(0.416, 0.118, 0.847); // Brandex Purple #6A1ED8
+  const navy = rgb(0.153, 0.039, 0.329); // Deep Purple Ink #270A54
+  const vividRed = rgb(0.984, 0.349, 0.008); // Brandex Orange #FB5902
+  const blush = rgb(0.957, 0.933, 0.992); // Soft Lavender #F4EEFD
+  const stripBg = rgb(1, 0.973, 0.957); // Soft Warm Tint #FFF8F4
+  const black = rgb(0.153, 0.039, 0.329);
 
   const marginX = 12;
   const marginY = 10;
@@ -384,10 +384,10 @@ function drawPostalTagHalfA4Slot(
   const boxH = HALF_A4_HEIGHT_MM - marginY * 2; // 128.5mm
   const splitX = marginX + 108; // 58% left TO, 42% right FROM
 
-  const gold = rgb(0.773, 0.608, 0.22); // #C59B38
-  const crimson = rgb(0.478, 0.078, 0.141); // #7A1424
-  const goldLight = rgb(0.992, 0.902, 0.541); // #FDE68A
-  const labelBg = rgb(0.992, 0.973, 0.973); // #FDF8F8
+  const gold = rgb(0.984, 0.349, 0.008); // Accent Orange #FB5902
+  const crimson = rgb(0.416, 0.118, 0.847); // Primary Purple #6A1ED8
+  const goldLight = rgb(1, 0.745, 0.6); // Soft Orange Highlight #FFBE99
+  const labelBg = rgb(1, 0.953, 0.925); // Soft Orange Tint #FFF3EC
 
   const accountLabel = sanitizeWinAnsi((options.accountTagLabel ?? 'A/C NO.').trim() || 'A/C NO.');
   const accountNumber = sanitizeWinAnsi((options.accountTagNumber ?? '').trim());
@@ -396,16 +396,26 @@ function drawPostalTagHalfA4Slot(
   const hasAccount = Boolean(options.showAccountTag) && Boolean(accountNumber);
   const showAccountLabel = hasAccount && accountStyle === 'label';
   const showAccountRibbon = hasAccount && accountStyle === 'ribbon';
+  const showLogoInFrom = (options.showLogoInFromField ?? true) && Boolean(logoImage);
 
   const showBottom = Boolean(options.showPostalBottomStrip);
-  const row1H = 11;
-  const row2H = 28;
-  const row4H = 19;
+  const row1H = 10.5;
+  const row2H = 26;
+  const row4H = 17;
   const ribbonH = showAccountRibbon ? 8.5 : 0;
-  const row5H = showBottom ? 14 : 0;
+  const row5H = showBottom ? 22 : 0;
   const row3H = boxH - row1H - row2H - row4H - ribbonH - row5H;
 
-  // Soft blush fill on TO Address cell
+  // Soft lavender header row fill
+  page.drawRectangle({
+    x: xFromLeft(marginX),
+    y: yFromTop(marginY + row1H),
+    width: boxW * MM_TO_PT,
+    height: row1H * MM_TO_PT,
+    color: blush,
+  });
+
+  // Soft lavender fill on TO Address cell
   page.drawRectangle({
     x: xFromLeft(marginX),
     y: yFromTop(marginY + row1H + row2H + row3H),
@@ -484,22 +494,22 @@ function drawPostalTagHalfA4Slot(
   });
 
   // Row 1: TO | FROM centered headers
-  const toHeaderW = fonts.bold.widthOfTextAtSize('TO', 12.5);
+  const toHeaderW = fonts.bold.widthOfTextAtSize('TO', 12);
   page.drawText('TO', {
     x: xFromLeft(marginX) + ((splitX - marginX) * MM_TO_PT - toHeaderW) / 2,
-    y: yFromTop(marginY + 7.4),
-    size: 12.5,
+    y: yFromTop(marginY + 7.1),
+    size: 12,
     font: fonts.bold,
     color: burgundy,
   });
 
-  const fromHeaderW = fonts.bold.widthOfTextAtSize('FROM', 12.5);
+  const fromHeaderW = fonts.bold.widthOfTextAtSize('FROM', 12);
   page.drawText('FROM', {
     x: xFromLeft(splitX) + ((marginX + boxW - splitX) * MM_TO_PT - fromHeaderW) / 2,
-    y: yFromTop(marginY + 7.4),
-    size: 12.5,
+    y: yFromTop(marginY + 7.1),
+    size: 12,
     font: fonts.bold,
-    color: burgundy,
+    color: vividRed,
   });
 
   // Row 2 Left: Recipient Name (Bold Navy Uppercase)
@@ -580,32 +590,47 @@ function drawPostalTagHalfA4Slot(
     );
   }
 
-  // Row 3 Right: Sender Address (Centered Bold Burgundy Uppercase)
-  const senderMaxW = (marginX + boxW - splitX - 8) * MM_TO_PT;
-  const senderStepMm = Math.max(3.4, (senderPt * 1.32) / MM_TO_PT);
+  // Row 3 Right: Optional Logo in FROM Field + Sender Address (Centered Bold Purple Uppercase)
+  const cellFromW = marginX + boxW - splitX;
+  const fromLogoReservedMm = showLogoInFrom ? 10 : 0;
+  if (showLogoInFrom && logoImage) {
+    const dims = logoImage.scaleToFit(44 * MM_TO_PT, 7.5 * MM_TO_PT);
+    const lx = xFromLeft(splitX) + (cellFromW * MM_TO_PT - dims.width) / 2;
+    const ly = yFromTop(marginY + row1H + row2H + 2.5 + 7.5) + (7.5 * MM_TO_PT - dims.height) / 2;
+    page.drawImage(logoImage, {
+      x: lx,
+      y: ly,
+      width: dims.width,
+      height: dims.height,
+    });
+  }
+
+  const senderMaxW = (cellFromW - 8) * MM_TO_PT;
+  const senderStepMm = Math.max(3.2, (senderPt * 1.28) / MM_TO_PT);
   const senderLines = wrapTextLines(
     (item.senderAddress || '').toUpperCase(),
     senderMaxW,
     fonts.bold,
     senderPt
-  ).slice(0, showAccountLabel ? 5 : 7);
-  const labelBoxHMm = 11.5;
-  const reservedBottomMm = showAccountLabel ? labelBoxHMm + 5 : 0;
-  const availableSenderHMm = Math.max(12, row3H - reservedBottomMm);
+  ).slice(0, showAccountLabel ? 4 : 6);
+  const labelBoxHMm = 11;
+  const reservedBottomMm = showAccountLabel ? labelBoxHMm + 4 : 0;
+  const availableSenderHMm = Math.max(10, row3H - fromLogoReservedMm - reservedBottomMm);
   const senderStartMm =
     marginY +
     row1H +
     row2H +
-    Math.max(5.5, (availableSenderHMm - senderLines.length * senderStepMm) / 2 + 2.2);
+    fromLogoReservedMm +
+    Math.max(4.5, (availableSenderHMm - senderLines.length * senderStepMm) / 2 + 2);
 
   senderLines.forEach((ln, idx) => {
     const lw = fonts.bold.widthOfTextAtSize(ln, senderPt);
     page.drawText(ln, {
-      x: xFromLeft(splitX) + ((marginX + boxW - splitX) * MM_TO_PT - lw) / 2,
+      x: xFromLeft(splitX) + (cellFromW * MM_TO_PT - lw) / 2,
       y: yFromTop(senderStartMm + idx * senderStepMm),
       size: senderPt,
       font: fonts.bold,
-      color: burgundy,
+      color: navy,
     });
   });
 
@@ -809,9 +834,17 @@ function drawPostalTagHalfA4Slot(
     }
   }
 
-  // Row 5 (Optional, Fixed 14mm): Bottom Link / Text & Multiple Thumbnails
+  // Row 5 (Optional, Fixed 22mm): HIGH-VISIBILITY Enclosed Items List & Larger Thumbnails
   if (showBottom) {
     const row5Top = row4Top + row4H + ribbonH;
+    // Orange accent rule across top of footer strip
+    page.drawLine({
+      start: { x: xFromLeft(marginX), y: yFromTop(row5Top) },
+      end: { x: xFromLeft(marginX + boxW), y: yFromTop(row5Top) },
+      thickness: 1.5,
+      color: vividRed,
+    });
+
     const bottomMode = options.postalBottomMode ?? 'both';
     const wantImages = (bottomMode === 'images' || bottomMode === 'both') && bottomImages.length > 0;
     const rawBottomText = sanitizeWinAnsi((options.postalBottomText ?? '').trim());
@@ -819,42 +852,17 @@ function drawPostalTagHalfA4Slot(
 
     const innerPadMm = 4;
     const maxStripWMm = boxW - innerPadMm * 2;
-    const thumbBoxWMm = 11;
-    const thumbBoxHMm = 10;
-    const thumbGapMm = 2;
-    const textGapMm = 3.5;
+    const thumbBoxWMm = 16;
+    const thumbBoxHMm = 16;
+    const thumbGapMm = 2.2;
+    const textGapMm = 4;
 
-    // Cap thumbnails gracefully so they never exceed the fixed strip width
     const maxThumbsForSpace = wantText
-      ? Math.max(0, Math.floor((maxStripWMm * 0.58 + thumbGapMm) / (thumbBoxWMm + thumbGapMm)))
+      ? Math.max(0, Math.floor((maxStripWMm * 0.56 + thumbGapMm) / (thumbBoxWMm + thumbGapMm)))
       : Math.max(0, Math.floor((maxStripWMm + thumbGapMm) / (thumbBoxWMm + thumbGapMm)));
     const visibleThumbs = wantImages ? bottomImages.slice(0, maxThumbsForSpace) : [];
 
-    const thumbsTotalWMm =
-      visibleThumbs.length > 0
-        ? visibleThumbs.length * thumbBoxWMm + (visibleThumbs.length - 1) * thumbGapMm
-        : 0;
-
-    const textMaxWPt = wantText
-      ? (maxStripWMm - (thumbsTotalWMm > 0 ? thumbsTotalWMm + textGapMm : 0)) * MM_TO_PT
-      : 0;
-    const bottomFontSize = 8.5;
-    const textLines = wantText
-      ? wrapTextLines(rawBottomText, Math.max(24, textMaxWPt), fonts.bold, bottomFontSize).slice(0, 2)
-      : [];
-    const maxTextLineWPt = textLines.reduce(
-      (max, ln) => Math.max(max, fonts.bold.widthOfTextAtSize(ln, bottomFontSize)),
-      0
-    );
-    const textBlockWMm = textLines.length > 0 ? maxTextLineWPt / MM_TO_PT : 0;
-
-    const contentTotalWMm =
-      thumbsTotalWMm +
-      textBlockWMm +
-      (thumbsTotalWMm > 0 && textBlockWMm > 0 ? textGapMm : 0);
-
-    let cursorXMm = marginX + (boxW - contentTotalWMm) / 2;
-
+    let cursorXMm = marginX + innerPadMm;
     if (visibleThumbs.length > 0) {
       const thumbTopMm = row5Top + (row5H - thumbBoxHMm) / 2;
       visibleThumbs.forEach((img) => {
@@ -864,10 +872,10 @@ function drawPostalTagHalfA4Slot(
           width: thumbBoxWMm * MM_TO_PT,
           height: thumbBoxHMm * MM_TO_PT,
           color: rgb(1, 1, 1),
-          borderColor: rgb(0.357, 0.063, 0.125),
-          borderWidth: 0.6,
+          borderColor: burgundy,
+          borderWidth: 1.1,
         });
-        const innerPadPt = 0.6 * MM_TO_PT;
+        const innerPadPt = 0.8 * MM_TO_PT;
         const dims = img.scaleToFit(
           thumbBoxWMm * MM_TO_PT - innerPadPt * 2,
           thumbBoxHMm * MM_TO_PT - innerPadPt * 2
@@ -883,17 +891,45 @@ function drawPostalTagHalfA4Slot(
         });
         cursorXMm += thumbBoxWMm + thumbGapMm;
       });
-      if (textLines.length > 0) {
+      if (wantText) {
         cursorXMm += textGapMm - thumbGapMm;
       }
     }
 
-    if (textLines.length > 0) {
-      const lineStepMm = 3.5;
-      const startY =
+    if (wantText) {
+      const textAreaWMm =
+        visibleThumbs.length > 0
+          ? marginX + boxW - innerPadMm - cursorXMm
+          : maxStripWMm;
+      const bottomFontSize = 9.8;
+      const textLines = wrapTextLines(
+        rawBottomText,
+        Math.max(30, textAreaWMm * MM_TO_PT),
+        fonts.bold,
+        bottomFontSize
+      ).slice(0, 3);
+      const lineStepMm = 3.8;
+      const headerLabel = 'ENCLOSED ITEMS';
+      const headerW = fonts.bold.widthOfTextAtSize(headerLabel, 6.8);
+      const headerX =
+        visibleThumbs.length > 0
+          ? xFromLeft(cursorXMm)
+          : xFromLeft(marginX) + (boxW * MM_TO_PT - headerW) / 2;
+      const contentTopMm =
         textLines.length === 1
-          ? row5Top + row5H * 0.59
-          : row5Top + row5H * 0.43;
+          ? row5Top + 7.5
+          : textLines.length === 2
+          ? row5Top + 5.8
+          : row5Top + 4.4;
+
+      page.drawText(headerLabel, {
+        x: headerX,
+        y: yFromTop(contentTopMm),
+        size: 6.8,
+        font: fonts.bold,
+        color: vividRed,
+      });
+
       textLines.forEach((ln, idx) => {
         const lw = fonts.bold.widthOfTextAtSize(ln, bottomFontSize);
         const tx =
@@ -902,13 +938,82 @@ function drawPostalTagHalfA4Slot(
             : xFromLeft(marginX) + (boxW * MM_TO_PT - lw) / 2;
         page.drawText(ln, {
           x: tx,
-          y: yFromTop(startY + idx * lineStepMm),
+          y: yFromTop(contentTopMm + 4.4 + idx * lineStepMm),
           size: bottomFontSize,
           font: fonts.bold,
-          color: burgundy,
+          color: navy,
         });
       });
     }
+  }
+
+  // Optional Folded Pointed Bookmark Ribbon for Client Name / Code
+  const clientRibbonText = sanitizeWinAnsi((options.clientRibbonText ?? '').trim()).toUpperCase();
+  if (options.showClientRibbon && clientRibbonText) {
+    const ribbonColorKey = options.clientRibbonColor ?? 'orange';
+    const rFill =
+      ribbonColorKey === 'purple'
+        ? rgb(0.416, 0.118, 0.847)
+        : ribbonColorKey === 'red'
+        ? rgb(0.89, 0.118, 0.141)
+        : ribbonColorKey === 'gold'
+        ? rgb(0.902, 0.718, 0.306)
+        : rgb(0.984, 0.349, 0.008);
+    const rFold =
+      ribbonColorKey === 'purple'
+        ? rgb(0.204, 0.031, 0.459)
+        : ribbonColorKey === 'red'
+        ? rgb(0.459, 0.027, 0.043)
+        : ribbonColorKey === 'gold'
+        ? rgb(0.522, 0.365, 0.071)
+        : rgb(0.561, 0.184, 0);
+    const rText = ribbonColorKey === 'gold' ? navy : rgb(1, 1, 1);
+
+    const rbLeft = 8.5;
+    const rbTop = 6;
+    const rbH = 8.8;
+    const rFontSize = 8.2;
+    const textW = fonts.bold.widthOfTextAtSize(clientRibbonText, rFontSize) / MM_TO_PT;
+    const rbBodyW = Math.min(92, Math.max(38, textW + 11));
+    const tipMm = 4.5;
+
+    // Folded left wrap behind outer frame
+    page.drawRectangle({
+      x: xFromLeft(rbLeft),
+      y: yFromTop(rbTop + rbH + 0.6),
+      width: 3.5 * MM_TO_PT,
+      height: rbH * MM_TO_PT,
+      color: rFold,
+    });
+    // Ribbon body rectangle
+    page.drawRectangle({
+      x: xFromLeft(rbLeft),
+      y: yFromTop(rbTop + rbH),
+      width: rbBodyW * MM_TO_PT,
+      height: rbH * MM_TO_PT,
+      color: rFill,
+    });
+    // Pointed chevron arrow tip using relative SVG path coordinates
+    const tipWPt = tipMm * MM_TO_PT;
+    const tipHPt = rbH * MM_TO_PT;
+    page.drawSvgPath(
+      `M 0 0 L ${tipWPt} ${tipHPt / 2} L 0 ${tipHPt} Z`,
+      {
+        x: xFromLeft(rbLeft + rbBodyW),
+        y: yFromTop(rbTop),
+        color: rFill,
+      }
+    );
+    drawFittedText(
+      page,
+      clientRibbonText,
+      xFromLeft(rbLeft + 4),
+      yFromTop(rbTop + rbH * 0.66),
+      rFontSize,
+      (rbBodyW - 6) * MM_TO_PT,
+      fonts.bold,
+      rText
+    );
   }
 }
 
@@ -924,12 +1029,12 @@ function drawBankSlipHalfA4Slot(
   const yFromTop = (localMm: number) => pageHeightPt - (slotTopMm + localMm) * MM_TO_PT;
   const xFromLeft = (mm: number) => mm * MM_TO_PT;
 
-  const crimson = rgb(0.478, 0.078, 0.141); // #7A1424
-  const gold = rgb(0.773, 0.608, 0.22); // #C59B38
-  const ink = rgb(0.059, 0.09, 0.165); // #0F172A
+  const crimson = rgb(0.416, 0.118, 0.847); // Brandex Purple #6A1ED8
+  const gold = rgb(0.984, 0.349, 0.008); // Brandex Orange #FB5902
+  const ink = rgb(0.153, 0.039, 0.329); // Deep Purple Ink #270A54
   const muted = rgb(0.39, 0.45, 0.54); // #64748B
   const border = rgb(0.79, 0.83, 0.88);
-  const surface = rgb(0.992, 0.973, 0.973);
+  const surface = rgb(0.969, 0.961, 0.984); // #F7F5FB
 
   const marginX = 11;
   const marginY = 9;

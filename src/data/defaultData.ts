@@ -13,7 +13,13 @@ export const DEFAULT_BACK_IMAGE = '/assets/aistudio/Z-BACK_page-0001_3d942f27.jp
 export const DEFAULT_FRONT_PDF = '/assets/aistudio/Z-FRONT_dbb67d6a.pdf';
 export const DEFAULT_BACK_PDF = '/assets/aistudio/Z-BACK_bf918623.pdf';
 
+export const BRANDEX_ORANGE_MARK = '/assets/aistudio/brandex_mark_orange.png';
+
 export const BRANDEX_LOGOS: Record<BrandexLogoKey, { label: string; src: string }> = {
+  'brandex-purple-orange': {
+    label: 'Brandex Purple & Orange (Primary)',
+    src: '/assets/aistudio/brandex_logo_clean.png',
+  },
   'modern-horizontal': {
     label: 'Brandex Horizontal (Get Legal)',
     src: '/assets/aistudio/Modern_legal_logo_design_bc5683fe_2K_ad76e4df.jpg',
@@ -356,9 +362,10 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
 export const DEFAULT_LABEL_OPTIONS: LabelOptions = {
   labelStyle: 'postal-tag',
   postalSource: 'custom',
-  brandexLogo: 'modern-horizontal',
+  brandexLogo: 'brandex-purple-orange',
   customLogoDataUrl: null,
   customLogoName: null,
+  showLogoInFromField: true,
   layoutMode: 'two-up-a4',
   groupingMode: 'per-record',
   showCutLine: true,
@@ -386,6 +393,9 @@ export const DEFAULT_LABEL_OPTIONS: LabelOptions = {
   accountTagLabel: 'A/C NO.',
   accountTagNumber: '',
   accountTagTitle: '',
+  showClientRibbon: false,
+  clientRibbonText: '',
+  clientRibbonColor: 'orange',
 };
 
 export const DEFAULT_POSTAL_RECIPIENTS: PostalRecipient[] = [

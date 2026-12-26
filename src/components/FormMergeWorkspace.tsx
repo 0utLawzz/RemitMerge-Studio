@@ -268,7 +268,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
             <button
               type="button"
               onClick={onOpenBankSlips}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#7A1424]/40 hover:text-[#7A1424] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#6A1ED8]/40 hover:text-[#6A1ED8] transition-colors cursor-pointer whitespace-nowrap"
               title="Generate Half-A4 Bank Dispatch Slips for this document batch"
             >
               <ReceiptText className="w-3.5 h-3.5" />
@@ -395,7 +395,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           modeOfTransaction: e.target.value as TransactionMode,
                         })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#6A1ED8]"
                     >
                       {modes.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -417,7 +417,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                             accountCurrency: e.target.value,
                           })
                         }
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#6A1ED8]"
                       >
                         {currencies.map((c) => (
                           <option key={c} value={c}>
@@ -437,7 +437,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                             purpose: e.target.value as RemittancePurpose,
                           })
                         }
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#6A1ED8]"
                       >
                         {purposes.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -460,7 +460,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           onChangeDefaults({ ...defaults, purposeOtherText: e.target.value })
                         }
                         placeholder="e.g. Official Remittance"
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                   )}
@@ -482,7 +482,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                       onChangeDefaults({ ...defaults, accountTitle: e.target.value })
                     }
                     placeholder="Enter Applicant / Organization Account Title"
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                   />
                 </label>
 
@@ -501,7 +501,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                       })
                     }
                     placeholder="03370101234567"
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tracking-wider focus:outline-none focus:border-[#7A1424]"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tracking-wider focus:outline-none focus:border-[#6A1ED8]"
                   />
                 </label>
               </div>
@@ -523,7 +523,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           onChangeDefaults({ ...defaults, beneficiaryName: e.target.value })
                         }
                         placeholder="Optional default"
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -535,7 +535,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           onChangeDefaults({ ...defaults, beneficiaryContact: e.target.value })
                         }
                         placeholder="03xx-xxxxxxx"
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                   </div>
@@ -549,7 +549,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         onChangeDefaults({ ...defaults, beneficiaryAddress: e.target.value })
                       }
                       placeholder="Street / Sector / Office"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
 
@@ -563,7 +563,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           onChangeDefaults({ ...defaults, beneficiaryCity: e.target.value })
                         }
                         placeholder="Islamabad"
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -575,7 +575,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           onChangeDefaults({ ...defaults, beneficiaryCountry: e.target.value })
                         }
                         placeholder="Pakistan"
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                   </div>
@@ -590,7 +590,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           onChangeDefaults({ ...defaults, beneficiaryId: e.target.value })
                         }
                         placeholder="61101-xxxxxxx-x"
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -602,7 +602,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           onChangeDefaults({ ...defaults, companyNtn: e.target.value })
                         }
                         placeholder="NTN / Reg Number"
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#6A1ED8]"
                       />
                     </label>
                   </div>
@@ -625,7 +625,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         onChangeDefaults({ ...defaults, authorizedPersonName: e.target.value })
                       }
                       placeholder="Muhammad Nadeem"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -637,7 +637,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         onChangeDefaults({ ...defaults, authorizedPersonCnic: e.target.value })
                       }
                       placeholder="37402-7362639-"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#7A1424]"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#6A1ED8]"
                     />
                   </label>
                 </div>
@@ -655,7 +655,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangePlacements(DEFAULT_FIELD_PLACEMENTS)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#7A1424] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#6A1ED8] hover:underline cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" /> Reset Coordinates
                 </button>
@@ -666,7 +666,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                 <select
                   value={activeFieldId}
                   onChange={(e) => setActiveFieldId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#7A1424]"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#6A1ED8]"
                 >
                   {placements.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -689,7 +689,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         onChange={(e) =>
                           updateFieldPlacement(activeField.id, { visible: e.target.checked })
                         }
-                        className="accent-[#7A1424]"
+                        className="accent-[#6A1ED8]"
                       />
                       Visible
                     </label>
@@ -836,7 +836,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         includeBackground: e.target.checked,
                       })
                     }
-                    className="mt-0.5 accent-[#7A1424]"
+                    className="mt-0.5 accent-[#6A1ED8]"
                   />
                   <div>
                     <div className="text-sm font-medium text-slate-900">
@@ -858,7 +858,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         includeBackPage: e.target.checked,
                       })
                     }
-                    className="mt-0.5 accent-[#7A1424]"
+                    className="mt-0.5 accent-[#6A1ED8]"
                   />
                   <div>
                     <div className="text-sm font-medium text-slate-900">
@@ -901,7 +901,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => onChangePrintOptions({ ...printOptions, fontScale: 1 })}
-                          className="text-[11px] font-sans font-medium text-[#7A1424] hover:underline cursor-pointer"
+                          className="text-[11px] font-sans font-medium text-[#6A1ED8] hover:underline cursor-pointer"
                         >
                           Reset
                         </button>
@@ -920,7 +920,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         fontScale: Number(e.target.value),
                       })
                     }
-                    className="w-full accent-[#7A1424] cursor-pointer"
+                    className="w-full accent-[#6A1ED8] cursor-pointer"
                   />
                 </label>
 
@@ -950,7 +950,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                         onChange={(e) =>
                           onChangePrintOptions({ ...printOptions, boldText: e.target.checked })
                         }
-                        className="accent-[#7A1424]"
+                        className="accent-[#6A1ED8]"
                       />
                       Bold Text
                     </label>
@@ -964,7 +964,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                             formatAmountsWithCommas: e.target.checked,
                           })
                         }
-                        className="accent-[#7A1424]"
+                        className="accent-[#6A1ED8]"
                       />
                       Format 18,000/-
                     </label>
@@ -978,7 +978,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                       onChange={(e) =>
                         onChangePrintOptions({ ...printOptions, uppercaseText: e.target.checked })
                       }
-                      className="accent-[#7A1424]"
+                      className="accent-[#6A1ED8]"
                     />
                     Force BLOCK LETTERS (as requested on form)
                   </label>
@@ -992,7 +992,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
                           dateFormatDDMMMYYYY: e.target.checked,
                         })
                       }
-                      className="accent-[#7A1424]"
+                      className="accent-[#6A1ED8]"
                     />
                     Format Top Date as DD-MMM-YYYY (e.g. 08-Sep-2026)
                   </label>
@@ -1059,7 +1059,7 @@ export const FormMergeWorkspace: React.FC<FormMergeWorkspaceProps> = ({
               type="button"
               disabled={selectedRecords.length === 0 || isExporting}
               onClick={onExportPdf}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-[#6A1ED8] text-white hover:bg-[#5212B5] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
             >
               {isExporting ? <Download className="w-4 h-4 animate-bounce" /> : <FileDown className="w-4 h-4" />}
               {isExporting ? 'Generating...' : 'Export Archive PDF'}

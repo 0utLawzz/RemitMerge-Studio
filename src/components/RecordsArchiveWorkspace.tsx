@@ -34,7 +34,7 @@ import { exportRecordsToCsv } from '../utils/csvParser';
 import { getCssFontFamily } from '../utils/fontManager';
 import { downloadBytesAsFile } from '../utils/pdfExporter';
 
-const CHART_PALETTE = ['#7A1424', '#9B2C3E', '#C59B38', '#5B1020', '#8C6D23', '#A34857'];
+const CHART_PALETTE = ['#6A1ED8', '#9B2C3E', '#FB5902', '#270A54', '#8C6D23', '#A34857'];
 
 function formatCompactPkr(value: number): string {
   if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
@@ -148,7 +148,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
     }
     if (status === 'Printed') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A1424]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6A1ED8]">
           <CheckCircle2 className="w-3.5 h-3.5" /> Printed / Archived
         </span>
       );
@@ -164,7 +164,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
     <div className="max-w-[1440px] mx-auto px-6 py-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <h1 className="font-serif-brand text-2xl font-bold tracking-tight text-[#2B0A12]">
+          <h1 className="font-serif-brand text-2xl font-bold tracking-tight text-[#270A54]">
             Records &amp; Library
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -200,7 +200,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
             <button
               type="button"
               onClick={onSaveCurrentBatch}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#6A1ED8] text-white hover:bg-[#5212B5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Archive className="w-4 h-4" />
               Save Current Batch
@@ -209,7 +209,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
             <button
               type="button"
               onClick={() => libraryFontInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#7A1424] text-white hover:bg-[#5E0F1B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#6A1ED8] text-white hover:bg-[#5212B5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               Upload Custom Font
@@ -236,7 +236,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 inline-flex items-center gap-2">
-                  <Type className="w-4 h-4 text-[#7A1424]" />
+                  <Type className="w-4 h-4 text-[#6A1ED8]" />
                   Custom Font Library
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -264,7 +264,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                 {customFonts.map((cf) => (
                   <div
                     key={cf.id}
-                    className="p-4 rounded-xl border border-slate-200 bg-[#FAF8F7] space-y-3"
+                    className="p-4 rounded-xl border border-slate-200 bg-[#F7F5FB] space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -284,7 +284,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                     </div>
                     <div
                       style={{ fontFamily: getCssFontFamily('custom', cf) }}
-                      className="text-lg text-[#5B1020] bg-white border border-slate-200 rounded-lg px-3 py-2 truncate"
+                      className="text-lg text-[#270A54] bg-white border border-slate-200 rounded-lg px-3 py-2 truncate"
                     >
                       BRANDEX LAW ASSOCIATES · PKR 18,000/-
                     </div>
@@ -292,7 +292,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                       <button
                         type="button"
                         onClick={() => onApplyFontToForms(cf.id)}
-                        className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#7A1424] text-white hover:bg-[#5E0F1B] cursor-pointer"
+                        className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#6A1ED8] text-white hover:bg-[#5212B5] cursor-pointer"
                       >
                         Use on Forms
                       </button>
@@ -321,7 +321,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                   <button
                     type="button"
                     onClick={onOpenFormMerge}
-                    className="text-xs font-semibold text-[#7A1424] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#6A1ED8] hover:underline cursor-pointer"
                   >
                     Manage in Form Merge
                   </button>
@@ -360,7 +360,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                 onClick={onOpenBankSlips}
                 className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer"
               >
-                <ReceiptText className="w-4 h-4 text-[#7A1424]" />
+                <ReceiptText className="w-4 h-4 text-[#6A1ED8]" />
                 Open Bank Remittance Dispatch Slips
               </button>
             </section>
@@ -378,7 +378,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                 {(Object.keys(BRANDEX_LOGOS) as BrandexLogoKey[]).map((key) => (
                   <div
                     key={key}
-                    className="p-3 rounded-lg border border-slate-200 bg-[#FAF8F7] space-y-2 text-center"
+                    className="p-3 rounded-lg border border-slate-200 bg-[#F7F5FB] space-y-2 text-center"
                   >
                     <div className="h-24 flex items-center justify-center bg-white rounded-md border border-slate-100 p-2">
                       <img
@@ -395,7 +395,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                 ))}
               </div>
               {labelOptions.customLogoDataUrl && (
-                <div className="p-3 rounded-lg border border-[#7A1424]/30 bg-[#FDF8F8] flex items-center gap-3">
+                <div className="p-3 rounded-lg border border-[#6A1ED8]/30 bg-[#F7F5FB] flex items-center gap-3">
                   <img
                     src={labelOptions.customLogoDataUrl}
                     alt="Uploaded custom logo"
@@ -406,7 +406,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                     <div className="text-xs font-semibold text-slate-900 truncate">
                       {labelOptions.customLogoName || 'Custom Uploaded Logo'}
                     </div>
-                    <div className="text-[11px] text-[#7A1424]">Active in Postal Mail Tags</div>
+                    <div className="text-[11px] text-[#6A1ED8]">Active in Postal Mail Tags</div>
                   </div>
                 </div>
               )}
@@ -424,7 +424,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search saved batches by name, branch, or cheque no..."
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#7A1424]"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#6A1ED8]"
               />
             </div>
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
@@ -466,7 +466,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
             </div>
             <div className="text-left sm:text-right">
               <div className="text-xs text-slate-500">Total Remittance</div>
-              <div className="text-lg font-bold font-mono tabular-nums text-[#7A1424]">
+              <div className="text-lg font-bold font-mono tabular-nums text-[#6A1ED8]">
                 PKR {analyticsTotals.totalAmount.toLocaleString('en-PK')}
               </div>
             </div>
@@ -500,7 +500,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: '#FAF8F7' }}
+                  cursor={{ fill: '#F7F5FB' }}
                   content={({ active, payload }) => {
                     if (!active || !payload || payload.length === 0) return null;
                     const entry = payload[0].payload as {
@@ -513,7 +513,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                         <div className="font-semibold text-slate-900 max-w-[260px]">
                           {entry.branch}
                         </div>
-                        <div className="font-mono font-semibold text-[#7A1424] tabular-nums">
+                        <div className="font-mono font-semibold text-[#6A1ED8] tabular-nums">
                           PKR {entry.totalAmount.toLocaleString('en-PK')}
                         </div>
                         <div className="text-slate-500 tabular-nums">
@@ -611,7 +611,7 @@ export const RecordsArchiveWorkspace: React.FC<RecordsArchiveWorkspaceProps> = (
                         <button
                           type="button"
                           onClick={() => onReExportBatchPdf(batch)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md bg-[#7A1424] text-white hover:bg-[#5E0F1B] cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md bg-[#6A1ED8] text-white hover:bg-[#5212B5] cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" /> PDF
                         </button>

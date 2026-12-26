@@ -8,6 +8,12 @@ export const BUILTIN_FONT_LABELS: Record<Exclude<FontFamilyOption, 'custom'>, st
   helvetica: 'Helvetica / Arial (Clean Sans)',
   times: 'Times New Roman (Classic Serif)',
   courier: 'Courier New (Typewriter Mono)',
+  square: 'Orbitron (Square Tech Display)',
+  chakra: 'Chakra Petch (Angular Square)',
+  oswald: 'Oswald (Bold Condensed)',
+  montserrat: 'Montserrat (Modern Geometric)',
+  cinzel: 'Cinzel (Classic Legal Serif)',
+  space: 'Space Grotesk (Sharp Modern)',
 };
 
 export function getCssFontFamily(
@@ -22,6 +28,18 @@ export function getCssFontFamily(
       return '"Times New Roman", Georgia, serif';
     case 'courier':
       return '"Courier New", "IBM Plex Mono", monospace';
+    case 'square':
+      return '"Orbitron", "Chakra Petch", sans-serif';
+    case 'chakra':
+      return '"Chakra Petch", "Space Grotesk", sans-serif';
+    case 'oswald':
+      return '"Oswald", "Montserrat", sans-serif';
+    case 'montserrat':
+      return '"Montserrat", "DM Sans", sans-serif';
+    case 'cinzel':
+      return '"Cinzel", "Playfair Display", Georgia, serif';
+    case 'space':
+      return '"Space Grotesk", "DM Sans", sans-serif';
     case 'helvetica':
     default:
       return 'Helvetica, Arial, sans-serif';
@@ -110,19 +128,24 @@ export async function embedSelectedPdfFonts(
     return { regular, bold, mono, usedFallback: true };
   }
 
-  if (fontFamily === 'times') {
+  if (fontFamily === 'times' || fontFamily === 'cinzel') {
     const regular = await pdfDoc.embedFont(StandardFonts.TimesRoman);
     const bold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
-    return { regular, bold, mono, usedFallback: false };
+    return { regular, bold, mono, usedFallback: fontFamily === 'cinzel' };
   }
 
-  if (fontFamily === 'courier') {
+  if (fontFamily === 'courier' || fontFamily === 'square') {
     const regular = await pdfDoc.embedFont(StandardFonts.Courier);
     const bold = await pdfDoc.embedFont(StandardFonts.CourierBold);
-    return { regular, bold, mono, usedFallback: false };
+    return { regular, bold, mono, usedFallback: fontFamily === 'square' };
   }
 
   const regular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-  return { regular, bold, mono, usedFallback: false };
+  return {
+    regular,
+    bold,
+    mono,
+    usedFallback: fontFamily !== 'helvetica',
+  };
 }

@@ -35,7 +35,7 @@ export const FontControlPanel: React.FC<FontControlPanelProps> = ({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A1424] hover:underline cursor-pointer"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6A1ED8] hover:underline cursor-pointer"
         >
           <Upload className="w-3 h-3" />
           Upload Font
@@ -64,7 +64,7 @@ export const FontControlPanel: React.FC<FontControlPanelProps> = ({
           }
         }}
         style={{ fontFamily: getCssFontFamily(fontFamily, activeCustom) }}
-        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#7A1424]"
+        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-[#6A1ED8]"
       >
         <optgroup label="Standard Print Fonts">
           {(Object.keys(BUILTIN_FONT_LABELS) as Exclude<FontFamilyOption, 'custom'>[]).map((key) => (
